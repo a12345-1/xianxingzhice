@@ -48,6 +48,33 @@ function scheduleEcho() {
   }, 600);
 }
 
+/* ---------- 偏好记忆：记住上次的城市 / 人数 / 天数 / 预算 ---------- */
+const XXZC_PREF = "xianxing_pref_v1";
+
+function savePref() {
+  try {
+    localStorage.setItem(XXZC_PREF, JSON.stringify({
+      city: state.city, people: state.people, days: state.days,
+      budget: state.budget, startDate: state.startDate,
+    }));
+  } catch (e) { /* 隐私模式可能禁用 */ }
+}
+
+function loadPref() {
+  try {
+    const raw = localStorage.getItem(XXZC_PREF);
+    if (!raw) return;
+    const p = JSON.parse(raw);
+    if (p.city) state.city = p.city;
+    if (p.people) { state.people = Math.max(1, Math.min(10, p.people)); }
+    if (p.days) { state.days = Math.max(1, Math.min(15, p.days)); }
+    if (typeof p.budget === "number") { state.budget = p.budget; $("budget").value = p.budget; }
+    if (p.startDate) { state.startDate = p.startDate; $("start-date").value = p.startDate; }
+    renderPeople();
+    renderDays();
+  } catch (e) { /* ignore */ }
+}
+
 /* ---------- 人数步进器 ---------- */
 function renderPeople() {
   $("people").textContent = state.people == null ? "—" : state.people;
@@ -135,6 +162,7 @@ async function submit(force, dayOverride, answers) {
     const trip = await API.generate(text, days, budget, city || state.city, force,
                                     state.daysTouched || !!answers, state.startDate, people);
     localStorage.setItem("last_trip", trip.trip_id);
+    savePref();
     location.href = `/plan.html?trip=${encodeURIComponent(trip.trip_id)}`;
   } catch (e) {
     const d = e.detail || {};
@@ -437,6 +465,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("start-date").onchange = () => { state.startDate = $("start-date").value || null; };
   loadCities();
   loadAiBadge();
+  loadPref();
   // 演示：/ ?demo=ask 直接走一遍"缺信息 → 反问"
   if (new URLSearchParams(location.search).get('demo') === 'ask') {
     $("text").value = "我想出去玩";

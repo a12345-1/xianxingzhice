@@ -40,6 +40,7 @@ function render() {
     <span class="muted">${s.item_count} 个地点</span>`;
 
   renderPlanNote();
+  loadMap();
   renderDayNav();
   renderDayHead();
   renderItems();
@@ -419,6 +420,71 @@ function renderBottom() {
     <span class="spacer"></span>
     <a class="btn sm ghost" href="/budget.html?trip=${TRIP_ID}" style="text-decoration:none">预算</a>
     <a class="btn sm ghost" href="/tips.html?trip=${TRIP_ID}" style="text-decoration:none">贴士</a>`;
+}
+
+/* ---------------- 地图（高德静态图，多图层叠放） ---------------- */
+async function loadMap() {
+  const box = document.getElementById("map-card");
+  if (!box) return;
+  try {
+    const m = await API.tripMap(TRIP_ID);
+    if (!m.layers || !m.layers.length) {
+      const why = m.reason === "NO_AMAP_KEY"
+        ? "配置 AMAP_KEY 后这里会显示路线地图"
+        : "这条行程还没有坐标数据";
+      box.innerHTML = `<div class="card map-card map-empty"><p class="muted">${why}</p></div>`;
+      return;
+    }
+
+    // 每张图覆盖同一视口、只带一个标记，叠起来就是多点地图
+    const layers = m.layers.map((u, k) => `
+      <img src="${u}" alt="行程地图" loading="lazy"
+           style="position:absolute;inset:0;width:100%;height:100%;opacity:${k === 0 ? 1 : 0.99}" />`).join("");
+
+    const legend = m.points.map((p2, k) => `
+      <span class="map-dot">${k + 1}︎</span><span>${esc(p2.name)}</span>`).join("");
+
+    box.innerHTML = `
+      <div class="card map-card">
+        <div class="map-canvas" id="map-canvas">${layers}</div>
+        <div class="map-legend">${legend}</div>
+        <div class="map-ops">
+          <button class="btn sm ghost" id="map-export">导出路线图</button>
+          <span class="muted">第 1—${m.points.length} 个点是行程顺序</span>
+        </div>
+      </div>`;
+
+    const btn = document.getElementById("map-export");
+    if (btn) btn.onclick = () => exportMap(m);
+  } catch (e) {
+    box.innerHTML = "";
+  }
+}
+
+/* 把各层图叠到画布上导出一张 PNG */
+async function exportMap(m) {
+  try {
+    toast("正在合成图片…");
+    const imgs = await Promise.all(m.layers.map((u) => new Promise((res, rej) => {
+      const im = new Image();
+      im.crossOrigin = "anonymous";
+      im.onload = () => res(im);
+      im.onerror = rej;
+      im.src = u;
+    })));
+    const c = document.createElement("canvas");
+    c.width = imgs[0].naturalWidth;
+    c.height = imgs[0].naturalHeight;
+    const ctx = c.getContext("2d");
+    imgs.forEach((im) => ctx.drawImage(im, 0, 0, c.width, c.height));
+    const a = document.createElement("a");
+    a.href = c.toDataURL("image/png");
+    a.download = "闲行智策_路线图.png";
+    a.click();
+    toast("已导出路线图");
+  } catch (e) {
+    toast("导出失败：地图是跨域图片，可右键另存");
+  }
 }
 
 /* ---------------- 交互 ---------------- */

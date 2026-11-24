@@ -367,3 +367,16 @@ body.drag-lock { overflow: hidden; }
   0%, 100% { box-shadow: 0 0 0 3px rgba(214, 69, 69, .12); }
   50% { box-shadow: 0 0 0 6px rgba(214, 69, 69, .20); }
 }
+
+/* 地图卡片 */
+.map-card { padding: 10px; margin: 0 0 12px; }
+.map-card img { width: 100%; border-radius: 8px; display: block; }
+.map-card p { margin: 6px 0 0; font-size: 12px; }
+.map-empty { padding: 18px; text-align: center; border: 1px dashed var(--line); }
+
+/* 地图容器：多层图片叠放 */
+.map-canvas { position: relative; width: 100%; padding-bottom: 56%; border-radius: 8px; overflow: hidden; background: #eef1f5; }
+.map-canvas img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.map-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; font-size: 12px; color: var(--sub); }
+.map-dot { display: inline-block; min-width: 16px; text-align: center; color: var(--brand); font-weight: 600; }
+.map-ops { display: flex; align-items: center; gap: 10px; margin-top: 8px; }

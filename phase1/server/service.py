@@ -841,3 +841,56 @@ def apply_command(tid, text):
 
     return {"ok": False, "action": action,
             "message": msg or f"暂不支持「{action}」，可以手动改"}
+
+
+# ---------------------------------------------------------------- 地图
+def map_payload(tid):
+    """行程地图：没有 Key 就如实说，有 Key 就给高德静态图地址。"""
+    from urllib.parse import quote
+    from .config import AMAP_KEY
+
+    trip = db.trip_get(tid)
+    if not trip:
+        return {"url": None, "reason": "NOT_FOUND", "points": []}
+
+    points, markers = [], []
+    for it in sorted(db.items_get(tid), key=lambda x: (x["day_index"], x["seq"])):
+        poi = db.poi_by_id(it.get("poi_id"))
+        if not poi or not poi.get("lat"):
+            continue
+        points.append({
+            "name": it["name"], "type": it["type"], "day": it["day_index"],
+            "lat": poi["lat"], "lng": poi["lng"],
+        })
+
+    if not points:
+        return {"url": None, "layers": [], "reason": "NO_COORDS", "points": []}
+    if not AMAP_KEY:
+        return {"url": None, "layers": [], "reason": "NO_AMAP_KEY", "points": points}
+
+    # 高德静态图不支持一条请求带多个标记（多标记会返回 20003），
+    # 所以改成“同一视口 + 每张图一个标记”，前端叠起来看就是多点地图。
+    lngs = [float(p["lng"]) for p in points]
+    lats = [float(p["lat"]) for p in points]
+    center = "%.6f,%.6f" % ((min(lngs) + max(lngs)) / 2, (min(lats) + max(lats)) / 2)
+    span = max(max(lngs) - min(lngs), max(lats) - min(lats))
+    zoom = 13 if span < 0.05 else 12 if span < 0.12 else 11 if span < 0.3 else 10
+
+    colors = {"attraction": "0x2E7D32", "food": "0xF29D00", "hotel": "0x7B61FF"}
+    layers = []
+    for idx, p in enumerate(points, start=1):
+        color = colors.get(p["type"], "0x2E7D32")
+        marker = "mid,%s,%d:%s,%s" % (color, min(idx, 9), p["lng"], p["lat"])
+        layers.append(
+            "https://restapi.amap.com/v3/staticmap?location=%s&zoom=%d&size=750*420"
+            "&scale=2&markers=%s&key=%s"
+            % (center, zoom, quote(marker, safe=",:*"), AMAP_KEY))
+
+    return {
+        "url": layers[0] if layers else None,
+        "layers": layers,
+        "center": center,
+        "zoom": zoom,
+        "reason": None,
+        "points": points,
+    }

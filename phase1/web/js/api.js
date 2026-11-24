@@ -22,6 +22,7 @@ async function request(url, options = {}) {
 
 const API = {
   health: () => request("/api/health"),
+  tripMap: (tripId) => request(`/api/trips/${tripId}/map`),
   generate: (raw_text, day_count, budget_limit, city, force, daysFromUi, startDate, people) =>
     request("/api/trips/generate", {
       method: "POST",

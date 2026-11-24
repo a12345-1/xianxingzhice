@@ -356,6 +356,12 @@ def saved_page():
     return FileResponse(str(WEB_DIR / "saved.html"))
 
 
+@app.get("/api/trips/{trip_id}/map")
+def trip_map(trip_id: str):
+    tid = _trip_id(trip_id)
+    return service.map_payload(tid)
+
+
 @app.get("/api/health")
 def health():
     with db.conn() as c:

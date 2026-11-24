@@ -451,6 +451,9 @@ def _plan_guarded(need: dict, pois: list, days: int):
                 fixes.append("超出预算，住宿从「%s」降为「%s」" % (old["name"], cheaper[0]["name"]))
             guard += 1
 
+    _anchor_hotel(picked, cand, used, fixes)
+    _anchor_meals(picked, cand, used, fixes)
+
     # 按时间窗排一天：上午景点 -> 午饭 -> 下午景点 -> 晚饭 -> 住宿
     plan = []
     for p in picked:
@@ -489,6 +492,88 @@ def _pick_meal(foods, at, latest):
         return None
     ok.sort(key=lambda f: abs(earliest(f) - at))
     return ok[0]
+
+
+# ---- 住宿锚定 & 餐饮就近 ----
+MAX_HOTEL_KM = 12        # 景点离住宿超过这个距离，视为"每天来回跑"
+MAX_MEAL_KM = 3.5        # 午饭/晚饭离当天路线的参考距离
+
+
+def _centroid(spots):
+    pts = [(p.get("lat"), p.get("lng")) for p in spots if p.get("lat") and p.get("lng")]
+    if not pts:
+        return None
+    return (sum(x[0] for x in pts) / len(pts), sum(x[1] for x in pts) / len(pts))
+
+
+def _km_pt(pt, poi):
+    if not pt or not poi.get("lat"):
+        return 999
+    return _km({"lat": pt[0], "lng": pt[1]}, poi)
+
+
+def _anchor_hotel(picked, cand, used, fixes):
+    """景点必须围绕住宿：离酒店太远的换成近的，换不到就删。"""
+    for p in picked:
+        hotel = p.get("hotel")
+        if not hotel or not p["spots"]:
+            continue
+        i = 0
+        while i < len(p["spots"]):
+            spot = p["spots"][i]
+            km = _km(hotel, spot)
+            if km <= MAX_HOTEL_KM:
+                i += 1
+                continue
+            pool = [x for x in cand if x["type"] == "attraction" and x["id"] not in used]
+            pool = [x for x in pool if _km(hotel, x) <= MAX_HOTEL_KM]
+            pool.sort(key=lambda x: _km(hotel, x))
+            if pool:
+                new = pool[0]
+                fixes.append("第 %d 天「%s」离住宿 %.0f 公里，换成近的「%s」"
+                             % (p["day"], spot["name"], km, new["name"]))
+                p["spots"][i] = new
+                used.add(new["id"])
+                i += 1
+            else:
+                fixes.append("第 %d 天「%s」离住宿 %.0f 公里且没有更近的替代，已删除"
+                             % (p["day"], spot["name"], km))
+                p["spots"].pop(i)
+
+
+def _anchor_meals(picked, cand, used, fixes):
+    """午饭跟着上午路线走、晚饭跟着下午路线走，别让人跨城去吃一顿。"""
+    for p in picked:
+        foods = p.get("foods") or []
+        if not foods or not p["spots"]:
+            continue
+        mid = len(p["spots"]) // 2 or 1
+        morning = _centroid(p["spots"][:mid])
+        afternoon = _centroid(p["spots"][mid:]) or _centroid(p["spots"])
+
+        def nearest_meal(ref, at, latest):
+            pool = [x for x in cand if x["type"] == "food"]
+            ok = [x for x in pool if open_at(x, at) or earliest(x) <= at]
+            ok.sort(key=lambda x: _km_pt(ref, x))
+            return ok[0] if ok else None
+
+        for idx, ref in ((0, morning), (1, afternoon)):
+            if idx >= len(foods) or not ref:
+                continue
+            cur = foods[idx]
+            best = nearest_meal(ref, LUNCH_AT if idx == 0 else DINNER_AT,
+                                13 * 60 + 30 if idx == 0 else 19 * 60 + 30)
+            if not best or best["id"] == cur["id"]:
+                continue
+            if _km_pt(ref, cur) > MAX_MEAL_KM and _km_pt(ref, best) < _km_pt(ref, cur):
+                if best["id"] in used:
+                    continue
+                fixes.append("第 %d 天%s离路线 %.0f 公里，换成更近的「%s」"
+                             % (p["day"], "午饭" if idx == 0 else "晚饭",
+                                _km_pt(ref, cur), best["name"]))
+                used.discard(cur["id"])
+                used.add(best["id"])
+                foods[idx] = best
 
 
 def _schedule_day(spots, foods, hotel, day_index, days):
