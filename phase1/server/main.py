@@ -374,6 +374,15 @@ def trip_map(trip_id: str):
 def health():
     with db.conn() as c:
         trips = len(c.execute("SELECT id FROM trips").fetchall())
+    from .config import AMAP_KEY
+    from .agents import qweather
+
     return {"ok": True, "mock": use_mock(), "poi": len(db.poi_list()), "trips": trips,
             "version": "v1-single", "cities": db.cities(),
-            "model": llm.model_name() if (not use_mock() and llm.available()) else None}
+            "model": llm.model_name() if (not use_mock() and llm.available()) else None,
+            # 只报“有没有读到”，不暴露具体值，方便排查环境变量
+            "keys": {
+                "llm": bool(llm.available()),
+                "amap": bool(AMAP_KEY),
+                "qweather": qweather.available(),
+            }}
