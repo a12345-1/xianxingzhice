@@ -32,6 +32,7 @@ function cover() {
         ${esc(r.start_date || "")} — ${esc(lastDate())} · ${s.day_count} 天 ${nights(s.day_count)} 晚<br/>
         人数 ${s.people} 人 · 预算 ${s.budget_limit ? yuan(s.budget_limit) : "不限"} · 合计 ${yuan(s.total_cost)}
       </div>
+      ${coverMap()}
       <div class="badge">闲行智策 · 行程手册</div>
     </section>`;
 }
@@ -99,11 +100,30 @@ function daySheet(d) {
     </section>`;
 }
 
+let MAP_LAYERS = [];
+
+function coverMap() {
+  if (!MAP_LAYERS.length) return "";
+  const imgs = MAP_LAYERS.map((u, k) => `
+    <img src="${u}" alt="路线图" style="position:absolute;inset:0;width:100%;height:100%;opacity:${k === 0 ? 1 : 0.99}" />`).join("");
+  return `<div class="hb-map" style="position:relative;width:100%;padding-bottom:42%;margin-top:22px;border-radius:10px;overflow:hidden;background:#eef1f5">${imgs}</div>`;
+}
+
+async function loadMapLayers() {
+  try {
+    const r = await fetch(`/api/trips/${encodeURIComponent(TRIP_ID)}/map`);
+    if (!r.ok) return;
+    const m = await r.json();
+    MAP_LAYERS = m.layers || [];
+  } catch (e) { /* 没地图也能正常导出 */ }
+}
+
 async function load() {
   try {
     const res = await fetch(`/api/trips/${encodeURIComponent(TRIP_ID)}`);
     if (!res.ok) throw new Error("行程不存在");
     DATA = await res.json();
+    await loadMapLayers();
     document.title = `${DATA.request.destination} ${DATA.summary.day_count} 日 · 行程手册`;
     document.getElementById("sheets").innerHTML =
       cover() + toc() + (DATA.days || []).map(daySheet).join("");

@@ -319,7 +319,7 @@ function itemCard(it) {
   const warns = (it.warnings || []).map((w) => esc(w.message)).join("；");
   const tags = (it.labels || []).map((l) => `<span class="tag${l === "已改" ? " warn" : ""}">${esc(l)}</span>`).join("");
   const src = it.source === "model" ? `<span class="tag warn">推测</span>` : "";
-  const hours = it.open_hours ? "" : `<span class="tag warn">待核实</span>`;
+  const hours = (it.open_hours || it.type === "transport") ? "" : `<span class="tag warn">待核实</span>`;
   const tr = it.transport && it.transport.from_prev_min
     ? `${MODE_LABEL[it.transport.mode] || it.transport.mode} ${it.transport.from_prev_min} 分`
     : "";
@@ -452,7 +452,10 @@ async function loadMap() {
     const legend = m.points.map((p2, k) => `
       <span class="map-dot">${k + 1}︎</span><span>${esc(p2.name)}</span>`).join("");
 
-    box.innerHTML = `
+    // 桌面端把地图塞进右栏，手机留在顶部
+    const inSide = window.matchMedia("(min-width: 1024px)").matches;
+    const host = inSide ? document.getElementById("side") : box;
+    const html = `
       <div class="card map-card">
         <div class="map-canvas" id="map-canvas">${layers}</div>
         <div class="map-legend">${legend}</div>
@@ -461,6 +464,13 @@ async function loadMap() {
           <span class="muted">第 1—${m.points.length} 个点是行程顺序</span>
         </div>
       </div>`;
+    if (inSide) {
+      document.body.classList.add("map-in-side");
+      box.innerHTML = "";
+      host.insertAdjacentHTML("afterbegin", html);
+    } else {
+      box.innerHTML = html;
+    }
 
     const btn = document.getElementById("map-export");
     if (btn) btn.onclick = () => exportMap(m);

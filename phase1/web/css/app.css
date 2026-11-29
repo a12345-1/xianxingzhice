@@ -383,3 +383,15 @@ body.drag-lock { overflow: hidden; }
 
 /* 抽屉里的搜索框 */
 #drawer-body input#swap-q { width: 100%; margin: 6px 0 4px; }
+
+
+/* 桌面端把地图放进右栏（手机仍在地顶部） */
+@media (min-width: 1024px) {
+  .plan-layout { grid-template-areas: "nav main side"; }
+  .plan-layout > .day-list { grid-area: nav; }
+  .plan-layout > main { grid-area: main; }
+  .plan-layout > .side { grid-area: side; }
+  body.map-in-side #map-card { display: none; }
+  .side .map-card { margin: 0 0 12px; }
+  .side .map-canvas { padding-bottom: 62%; }
+}
