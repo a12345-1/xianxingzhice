@@ -232,6 +232,45 @@ def _check_budget(city, days, budget, force=False):
         raise BudgetTooLow(city, days, budget, need_min)
 
 
+def _city_center(city):
+    """用该城市已收录点位的平均坐标当作城市中心。"""
+    pts = db.poi_list(city)
+    pts = [p for p in pts if p.get("lat") and p.get("lng")]
+    if not pts:
+        return None
+    return (sum(p["lat"] for p in pts) / len(pts),
+            sum(p["lng"] for p in pts) / len(pts))
+
+
+def _intercity_leg(origin, dest, people):
+    """出发地 -> 目的地 的跨城段：按距离估算高铁时长与票价。"""
+    import math
+
+    a, b = _city_center(origin), _city_center(dest)
+    if not a or not b:
+        return None
+    lat1, lng1, lat2, lng2 = a[0], a[1], b[0], b[1]
+    km = 6371 * math.acos(min(1, math.sin(math.radians(lat1)) * math.sin(math.radians(lat2))
+                              + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2))
+                              * math.cos(math.radians(lng2 - lng1))))
+    km = km * 1.25                      # 直线折算铁路里程
+    minutes = max(40, int(km / 250 * 60 + 35))
+    fare = max(60, int(round(km * 0.45)))
+    return {
+        "type": "transport",
+        "name": "%s→%s 高铁" % (origin, dest),
+        "start": "08:00",
+        "duration_min": minutes,
+        "cost": fare * max(1, people),
+        "poi_id": None,
+        "area": "",
+        "tags": "跨城",
+        "note": "约 %.0f 公里，预计 %d 小时 %02d 分（估算，实际以 12306 为准）"
+                % (km, minutes // 60, minutes % 60),
+        "source": "estimate",
+    }
+
+
 def create_trip(need, raw_text="", budget_limit=None):
     city = need.get("city") or "长沙"
     if city == "__unknown__":
@@ -255,6 +294,28 @@ def create_trip(need, raw_text="", budget_limit=None):
 
     tid = db.trip_create(f"{city} · {days} 天行程", city, days, need.get("start_date"),
                          limit, need, raw_text=raw_text, people=people)
+    # 从别的城市出发：第一天最前面加一段跨城交通
+    origin = need.get("origin")
+    if origin and origin != city and plan:
+        leg = _intercity_leg(origin, city, people)
+        if leg:
+            plan[0]["items"].insert(0, leg)
+            # 后续安排从“到达时间 + 30 分钟”开始，避免出现“高铁还没到就先去西湖”
+            arrive = _hhmm_min(leg["start"]) + int(leg["duration_min"] or 0) + 30
+            others = [x for x in plan[0]["items"][1:] if x["type"] != "hotel"]
+            t = arrive
+            last = None
+            for x in others:
+                # 两顿饭排在一起时，第二顿挪到晚饭时段
+                if x["type"] == "food" and last == "food":
+                    t = max(t, 18 * 60 + 30)
+                x["start"] = _min_hhmm(min(t, 21 * 60))
+                t += int(x["duration_min"] or 0) + 30
+                last = x["type"]
+            for x in plan[0]["items"][1:]:
+                if x["type"] == "hotel":
+                    x["start"] = _min_hhmm(max(t, 19 * 60))
+
     for d in plan:
         db.items_replace_day(tid, d["day"], d["items"])
     db.trip_set_plan_info(tid, plan_info)
@@ -263,7 +324,7 @@ def create_trip(need, raw_text="", budget_limit=None):
 
 # ---------------------------------------------------------------- 生成
 def generate(raw_text, day_count, budget_limit, city=None, force=False,
-             days_from_ui=False, start_date=None, people=None):
+             days_from_ui=False, start_date=None, people=None, origin=None):
     """跑完整条链，返回（规格化响应, 各智能体耗时）。"""
     timings = []
 
@@ -286,6 +347,8 @@ def generate(raw_text, day_count, budget_limit, city=None, force=False,
     if people:
         need["companions"] = int(people)
         need["people"] = int(people)
+    if origin:
+        need["origin"] = origin
     need["force"] = bool(force)
     timings.append({"name": "需求解析", "status": "ok", "ms": _now_ms(t)})
 
@@ -404,15 +467,16 @@ def _open_min(poi):
     return int(m.group(1)) * 60 + int(m.group(2))
 
 
-def _retime(tid, day):
+def _retime(tid, day, start_min=None):
     """按当天顺序重算开始时间（换顺序 / 加地点 / 删地点后都要调）。
 
     规则：景点和餐饮按顺序累计，餐饮不早于午饭 11:45 / 晚饭 17:30；
     住宿不参与时间链，固定排在最后一个非住宿条目之后（不早于 19:00）。
+    start_min：指定起点（跨城到达后从到达时间往后排）。
     """
     rows = sorted([x for x in db.items_get(tid) if x["day_index"] == day],
                   key=lambda y: y["seq"])
-    t = DAY_START
+    t = int(start_min) if start_min is not None else DAY_START
     for it in rows:
         if it["type"] == "hotel":
             continue

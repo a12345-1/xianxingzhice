@@ -425,6 +425,7 @@ function renderBottom() {
     <span class="amount ${b.over_budget ? "over" : ""}">合计 ${yuan(b.total)}${
       b.limit ? "/" + yuan(b.limit) : ""}</span>
     <span class="spacer"></span>
+    <a class="btn sm ghost" href="/handbook.html?trip=${TRIP_ID}" target="_blank" style="text-decoration:none">导出手册</a>
     <a class="btn sm ghost" href="/budget.html?trip=${TRIP_ID}" style="text-decoration:none">预算</a>
     <a class="btn sm ghost" href="/tips.html?trip=${TRIP_ID}" style="text-decoration:none">贴士</a>`;
 }

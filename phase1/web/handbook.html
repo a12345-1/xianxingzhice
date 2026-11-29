@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>行程手册 · 闲行智策</title>
+<link rel="stylesheet" href="/css/app.css" />
+<style>
+  :root { --ink: #1d2433; --sub2: #6b7485; --line2: #e3e7ef; }
+  body { background: #eef1f5; color: var(--ink); }
+  .hb { max-width: 860px; margin: 0 auto; padding: 24px 16px 80px; }
+  .hb-tools { position: sticky; top: 0; z-index: 5; background: #eef1f5; padding: 10px 0 14px; display: flex; gap: 10px; align-items: center; }
+  .sheet { background: #fff; border-radius: 12px; padding: 34px 40px 40px; margin-bottom: 18px; box-shadow: 0 2px 12px rgba(20,30,50,.06); }
+  .cover h1 { font-size: 30px; margin: 0 0 8px; letter-spacing: .5px; }
+  .cover .sub { color: var(--sub2); font-size: 14px; }
+  .cover .big { margin-top: 26px; font-size: 13px; color: var(--sub2); line-height: 1.9; }
+  .cover .badge { display: inline-block; margin-top: 20px; padding: 6px 12px; border-radius: 999px; background: #eef5ff; color: #2b4a8b; font-size: 12px; }
+  .toc-day { margin-top: 18px; }
+  .toc-day h3 { font-size: 15px; margin: 0 0 4px; }
+  .toc-day .muted { font-size: 12px; }
+  .toc-day ol { margin: 6px 0 0 18px; padding: 0; font-size: 13px; color: #333c4d; line-height: 1.8; }
+  .day-head { display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--line2); padding-bottom: 8px; margin-bottom: 14px; }
+  .day-head .d { font-size: 22px; font-weight: 700; color: #2b4a8b; }
+  .day-head .t { font-size: 13px; color: var(--sub2); }
+  .leg { font-size: 12px; color: var(--sub2); padding: 6px 0 6px 46px; position: relative; }
+  .leg::before { content: "↳"; position: absolute; left: 26px; color: #b9c0cd; }
+  .it { display: flex; gap: 12px; padding: 10px 0; }
+  .it .time { width: 92px; flex: none; font-size: 12.5px; color: var(--sub2); padding-top: 2px; }
+  .it .body { flex: 1; }
+  .it .name { font-size: 15px; font-weight: 600; }
+  .it .kind { display: inline-block; margin-left: 8px; font-size: 11px; font-weight: 400; padding: 1px 6px; border-radius: 4px; background: #f0f3f8; color: #5b6474; }
+  .it .memo { font-size: 12.5px; color: var(--sub2); margin-top: 3px; line-height: 1.6; }
+  .it.transport .name { color: #2b4a8b; }
+  .foot { text-align: center; color: #9aa2b1; font-size: 11px; margin-top: 8px; }
+  @media print {
+    body { background: #fff; }
+    .hb { max-width: none; padding: 0; }
+    .hb-tools { display: none; }
+    .sheet { box-shadow: none; border-radius: 0; padding: 0 0 10mm; margin: 0; page-break-after: always; }
+    .sheet:last-child { page-break-after: auto; }
+    @page { size: A4; margin: 16mm 18mm; }
+  }
+</style>
+</head>
+<body>
+<div class="hb">
+  <div class="hb-tools">
+    <button class="btn" id="print">打印 / 存为 PDF</button>
+    <a class="btn ghost" href="#" id="back">返回行程</a>
+    <span class="muted" id="hint">建议在打印对话框里选「另存为 PDF」，边距选默认</span>
+  </div>
+  <div id="sheets"></div>
+</div>
+<script src="/js/handbook.js"></script>
+</body>
+</html>

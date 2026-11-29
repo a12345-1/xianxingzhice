@@ -1,6 +1,6 @@
 ﻿/* P1 首页 · 需求输入（按 design/pages/P1 实现） */
 const $ = (id) => document.getElementById(id);
-const state = { days: null, people: null, budget: null, daysTouched: false, budgetTouched: false, city: null, startDate: null };
+const state = { days: null, people: null, budget: null, daysTouched: false, budgetTouched: false, city: null, startDate: null, origin: null };
 
 /* ---------- 解析回显：停止输入 600ms 后出现 ----------
    文本里说清楚的天数/预算会回填到控件上（用户手动改过控件则以控件为准）。 */
@@ -160,7 +160,8 @@ async function submit(force, dayOverride, answers) {
   $("ask").innerHTML = "";
   try {
     const trip = await API.generate(text, days, budget, city || state.city, force,
-                                    state.daysTouched || !!answers, state.startDate, people);
+                                    state.daysTouched || !!answers, state.startDate, people,
+                                    state.origin);
     localStorage.setItem("last_trip", trip.trip_id);
     savePref();
     location.href = `/plan.html?trip=${encodeURIComponent(trip.trip_id)}`;
@@ -335,6 +336,7 @@ async function loadCities() {
     $("city-chips").innerHTML = (r.cities || []).map(
       (c) => `<button class="chip" data-city="${esc(c)}">${esc(c)}</button>`
     ).join("");
+    $("city-list").innerHTML = (r.cities || []).map((c) => `<option value="${esc(c)}"></option>`).join("");
     $("city-chips").querySelectorAll("[data-city]").forEach((b) => {
       b.onclick = () => { state.city = b.dataset.city; paintCities(); };
     });
@@ -457,6 +459,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   $("gen").onclick = () => submit(false);
   $("btn-smart").onclick = smartFill;
+  $("origin-select").onchange = () => { state.origin = $("origin-select").value.trim() || null; };
   $("people-minus").onclick = () => { state.people = Math.max(1, state.people - 1); renderPeople(); };
   $("people-plus").onclick = () => { state.people = Math.min(10, state.people + 1); renderPeople(); };
   renderPeople();

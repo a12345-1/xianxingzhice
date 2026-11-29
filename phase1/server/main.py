@@ -57,6 +57,7 @@ class GenerateIn(BaseModel):
     days_from_ui: bool = False           # 用户手动改过天数控件，此时以控件为准
     start_date: str | None = None        # 出发日期 YYYY-MM-DD，空则取下个周六
     people: int | None = None            # 人数，手动填的优先于文本解析
+    origin: str | None = None            # 出发城市，有值就生成跨城交通段
 
 
 class PatchIn(BaseModel):
@@ -107,7 +108,8 @@ def generate(body: GenerateIn):
                                          city=(body.city or None), force=bool(body.force),
                                          days_from_ui=bool(body.days_from_ui),
                                          start_date=(body.start_date or None),
-                                         people=(body.people or None))
+                                         people=(body.people or None),
+                                         origin=(body.origin or None))
     except service.BudgetTooLow as e:
         per_day = max(1, round(e.need_min / max(e.days, 1)))
         fit_days = max(1, min(e.days - 1, e.budget // per_day)) if e.days > 1 else 0
@@ -335,6 +337,11 @@ app.mount("/js", StaticFiles(directory=str(WEB_DIR / "js")), name="js")
 @app.get("/")
 def index():
     return FileResponse(str(WEB_DIR / "index.html"))
+
+
+@app.get("/handbook.html")
+def handbook_page():
+    return FileResponse(str(WEB_DIR / "handbook.html"))
 
 
 @app.get("/plan.html")
