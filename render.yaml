@@ -21,6 +21,9 @@ services:
         sync: false
       - key: LLM_MODEL
         value: deepseek-chat
-      # 高德 Key，用于「联网获取该城市地点」
+      # 高德 Key，用于「联网获取该城市地点」和行程地图
       - key: AMAP_KEY
+        sync: false
+      # 和风天气 Key，用于真实天气（没配就自动回退示例模板）
+      - key: QWEATHER_KEY
         sync: false
