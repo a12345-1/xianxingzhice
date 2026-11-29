@@ -229,9 +229,9 @@ def delete_trip(trip_id: str):
 
 
 @app.get("/api/trips/{trip_id}/items/{item_id}/candidates")
-def item_candidates(trip_id: str, item_id: str):
+def item_candidates(trip_id: str, item_id: str, q: str = None):
     tid = _trip_id(trip_id)
-    return {"candidates": service.candidates(tid, item_id)}
+    return {"candidates": service.candidates(tid, item_id, q=(q or None))}
 
 
 class AddItemIn(BaseModel):
@@ -251,9 +251,10 @@ def add_item(trip_id: str, body: AddItemIn):
 
 
 @app.get("/api/trips/{trip_id}/candidates")
-def day_candidates(trip_id: str, day: int = 1, type: str = "attraction", limit: int = 6):
+def day_candidates(trip_id: str, day: int = 1, type: str = "attraction",
+                   limit: int = 6, q: str = None):
     tid = _trip_id(trip_id)
-    return {"candidates": service.day_candidates(tid, day, type, limit)}
+    return {"candidates": service.day_candidates(tid, day, type, limit, q=(q or None))}
 
 
 # ---------------------------------------------------------------- 景点详情

@@ -499,6 +499,22 @@ def apply_patch(tid, item_id, action, patch):
         _retime(tid, it["day_index"])      # 顺序变了，时间必须重算
         return {"ok": True, "moved": target - 1 != cur}
 
+    if action == "move_day":
+        target_day = int(patch.get("day_index") or 0)
+        trip = db.trip_get(tid)
+        if not trip or not (1 <= target_day <= int(trip.get("days") or 1)):
+            return False
+        old_day = it["day_index"]
+        if target_day == old_day:
+            return {"ok": True, "moved": False}
+        rows = [x for x in db.items_get(tid) if x["day_index"] == target_day]
+        db.item_update(it["id"], {"day_index": target_day, "seq": len(rows) + 1})
+        _renumber(tid, old_day)
+        _retime(tid, old_day)
+        _renumber(tid, target_day)
+        _retime(tid, target_day)
+        return {"ok": True, "moved": True}
+
     if action == "insert":
         # 真插入：在指定位置插一条，不能像老代码那样把当天整段重写
         new = patch.get("item") or {}
@@ -537,7 +553,7 @@ def apply_patch(tid, item_id, action, patch):
     return False
 
 
-def day_candidates(tid, day, type_="attraction", limit=6):
+def day_candidates(tid, day, type_="attraction", limit=6, q=None):
     """加一个地点：按天给出同城、指定类型、当天还没用过的候选（同区域优先）。"""
     trip = db.trip_get(tid)
     if not trip:
@@ -547,6 +563,8 @@ def day_candidates(tid, day, type_="attraction", limit=6):
     area = day_items[0].get("area") if day_items else ""
 
     poolid = [p for p in db.poi_list(trip["city"]) if p["id"] not in used]
+    if q:
+        poolid = [p for p in poolid if q in (p["name"] or "") or q in (p.get("tags") or "")]
     if type_:
         want = [p for p in poolid if p["type"] == type_]
         if want:
@@ -559,7 +577,7 @@ def day_candidates(tid, day, type_="attraction", limit=6):
     } for p in poolid[:limit]]
 
 
-def candidates(tid, item_id, limit=4):
+def candidates(tid, item_id, limit=8, q=None):
     """换一个：同城市、同类型、同区域优先，排除已用。"""
     it = _db_item(tid, item_id)
     trip = db.trip_get(tid)
@@ -568,6 +586,8 @@ def candidates(tid, item_id, limit=4):
     used = {x["poi_id"] for x in db.items_get(tid) if x.get("poi_id")}
     pool = [p for p in db.poi_list(trip["city"])
             if p["id"] not in used and p["type"] == it["type"]]
+    if q:
+        pool = [p for p in pool if q in (p["name"] or "") or q in (p.get("tags") or "")]
     pool.sort(key=lambda p: (0 if p["area"] == (it.get("area") or "") else 1, p["name"]))
     return [{
         "poi_id": p["id"], "name": p["name"], "area": p["area"],

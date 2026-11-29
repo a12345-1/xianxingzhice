@@ -380,3 +380,6 @@ body.drag-lock { overflow: hidden; }
 .map-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; font-size: 12px; color: var(--sub); }
 .map-dot { display: inline-block; min-width: 16px; text-align: center; color: var(--brand); font-weight: 600; }
 .map-ops { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+
+/* 抽屉里的搜索框 */
+#drawer-body input#swap-q { width: 100%; margin: 6px 0 4px; }

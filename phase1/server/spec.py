@@ -117,12 +117,25 @@ def _walk_level(items):
 
 
 def _day_weather(start_date, day_index, city=""):
-    """逐日天气：从模板里按 城市+日期+天序号 抽一个（同一天稳定、不同天不同）。"""
+    """逐日天气：优先用和风天气真实预报，拿不到再用本地模板。"""
     from .agents import weather as weather_agent
+    from .agents import qweather
 
     if not start_date:
         return None
     d = date.fromisoformat(start_date) + timedelta(days=day_index - 1)
+
+    real = qweather.for_date(city, d)
+    if real:
+        return {
+            "condition": real["text"],
+            "temp_low": real["low"],
+            "temp_high": real["high"],
+            "rain_prob": real["rain"],
+            "indoor_hint": real["indoor"],
+            "source": "qweather",       # 真实预报
+        }
+
     tpl = weather_agent.pick(f"{city}-{d.isoformat()}", day_index)
     return {
         "condition": tpl["text"],
@@ -130,7 +143,7 @@ def _day_weather(start_date, day_index, city=""):
         "temp_high": tpl["high"],
         "rain_prob": tpl["rain"],
         "indoor_hint": tpl["indoor"],
-        "source": "template",       # 未接真实天气接口，如实标注
+        "source": "template",           # 示例天气，页面要标注
     }
 
 

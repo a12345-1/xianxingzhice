@@ -41,8 +41,8 @@ const API = {
   save: (tripId) => request(`/api/trips/${tripId}/save`, { method: "POST" }),
   list: (limit) => request(`/api/trips${limit ? "?limit=" + limit : ""}`),
   detail: (tripId, itemId) => request(`/api/trips/${tripId}/items/${itemId}`),
-  candidates: (tripId, itemId) =>
-    request(`/api/trips/${tripId}/items/${itemId}/candidates`),
+  candidates: (tripId, itemId, q) =>
+    request(`/api/trips/${tripId}/items/${itemId}/candidates${q ? "?q=" + encodeURIComponent(q) : ""}`),
   addCandidates: (tripId, day, type) =>
     request(`/api/trips/${tripId}/candidates?day=${day}&type=${encodeURIComponent(type)}`),
   addItem: (tripId, day, poiId) =>

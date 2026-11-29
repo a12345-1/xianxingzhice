@@ -340,6 +340,13 @@ function itemCard(it) {
       </div>
       ${open ? `
       <div class="dur-edit">
+        <span>挪到</span>
+        ${(DATA.days || []).filter((dd) => dd.day_index !== currentDay().day_index)
+          .map((dd) => `<button data-act="move" data-id="${esc(it.item_id)}" data-day="${dd.day_index}">D${dd.day_index}</button>`)
+          .join("")}
+        <span class="muted">跨天调换会重算两天的顺序和时间</span>
+      </div>
+      <div class="dur-edit">
         <span>开始</span>
         <input type="time" value="${esc(it.start_time)}" data-time-for="${esc(it.item_id)}" />
         <span class="muted">改完后面几条一起顺延</span>
@@ -501,6 +508,15 @@ async function onAct(act, itemId) {
       markDirty(); render();
       return;
     }
+    if (act === "move") {
+      const day = Number(event.target.dataset.day || 0);
+      const res = await API.patch(TRIP_ID, itemId, "move_day", { day_index: day });
+      DATA = res;
+      if (res.moved === false) { toast("已经在这一天了"); return; }
+      markDirty(); render();
+      toast("已挪到 D" + day + "，两天的时间都重排了");
+      return;
+    }
     if (act === "up" || act === "down") {
       const d = currentDay();
       const idx = d.items.findIndex((x) => x.item_id === itemId);
@@ -614,19 +630,28 @@ async function doDuration(itemId) {
 }
 
 async function openSwap(itemId) {
-  try {
-    const r = await API.candidates(TRIP_ID, itemId);
-    const list = r.candidates || [];
-    document.getElementById("drawer-body").innerHTML = `
-      <h2>换一个</h2>
-      <p class="muted">同城市、同类型，优先同区域</p>
-      ${list.length ? list.map((c) => `
-        <div class="side"><div class="cand" data-poi="${c.poi_id}">
-          <span>${esc(c.name)}<br><small>${esc(c.area || "")} · ${yuan(c.price)} · ${c.stay_min} 分钟</small></span>
-          <span>选它 ›</span>
-        </div></div>`).join("") : `<p class="empty">没有可替换的地点</p>`}`;
-    document.getElementById("drawer").classList.add("open");
-    document.querySelectorAll("[data-poi]").forEach((el) => {
+  const body = document.getElementById("drawer-body");
+
+  body.innerHTML = `
+    <h2>换一个</h2>
+    <input id="swap-q" placeholder="搜关键词，如「博物馆」「夜市」" />
+    <p class="muted" id="swap-tip">同城同类，优先同区域</p>
+    <div id="swap-list" class="muted">正在加载…</div>`;
+  document.getElementById("drawer").classList.add("open");
+
+  const list = document.getElementById("swap-list");
+
+  const render = (items) => {
+    if (!items.length) {
+      list.innerHTML = `<p class="empty">没搜到可替换的地点，换个关键词试试</p>`;
+      return;
+    }
+    list.innerHTML = items.map((c) => `
+      <div class="cand" data-poi="${c.poi_id}" style="display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);cursor:pointer">
+        <span>${esc(c.name)}<br><small class="muted">${esc(c.area || "")} · ${yuan(c.price)} · ${c.stay_min} 分钟</small></span>
+        <span style="color:var(--brand)">选它 ›</span>
+      </div>`).join("");
+    list.querySelectorAll("[data-poi]").forEach((el) => {
       el.onclick = async () => {
         try {
           DATA = await API.patch(TRIP_ID, itemId, "replace", { poi_id: Number(el.dataset.poi) });
@@ -636,7 +661,25 @@ async function openSwap(itemId) {
         } catch (e) { toast(e.message); }
       };
     });
-  } catch (e) { toast(e.message); }
+  };
+
+  const load = async (q) => {
+    try {
+      const r = await API.candidates(TRIP_ID, itemId, q || "");
+      render(r.candidates || []);
+      document.getElementById("swap-tip").textContent = q
+        ? `搜索「${q}」的结果` : "同城同类，优先同区域";
+    } catch (e) { toast(e.message); }
+  };
+
+  await load("");
+
+  const input = document.getElementById("swap-q");
+  let timer = null;
+  input.oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => load(input.value.trim()), 300);
+  };
 }
 
 document.getElementById("drawer-close").onclick = () =>
