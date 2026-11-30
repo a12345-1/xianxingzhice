@@ -14,10 +14,22 @@ try:
 except ImportError:          # 没装 httpx 时不影响主流程
     httpx = None
 
-from ..config import QW_KEY
+from ..config import QW_KEY, QW_HOST
 
-QW_HOST = "https://devapi.qweather.com"
-QW_GEO = "https://geoapi.qweather.com"
+# 新版：一个项目一个专属域名；老版：devapi / geoapi 两个公共域名
+LEGACY_HOST = "https://devapi.qweather.com"
+LEGACY_GEO = "https://geoapi.qweather.com"
+
+
+def _host():
+    return QW_HOST or LEGACY_HOST
+
+
+def _geo_candidates():
+    """城市查询的候选地址：新版是 <host>/geo/v2/city/lookup，老版是 geoapi 域名。"""
+    if QW_HOST:
+        return [QW_HOST + "/geo/v2/city/lookup"]
+    return [LEGACY_GEO + "/v2/city/lookup"]
 
 CACHE_TTL = 30 * 60          # 30 分钟
 _geo_cache = {}              # city -> (ts, location_id)
@@ -43,9 +55,13 @@ def city_id(city: str):
     hit = _geo_cache.get(city)
     if hit and time.time() - hit[0] < CACHE_TTL:
         return hit[1]
-    data = _get(f"{QW_GEO}/v2/city/lookup",
-                {"location": city, "number": 1, "lang": "zh", "key": QW_KEY})
-    if not data or data.get("code") != "200" or not data.get("location"):
+    data = None
+    for url in _geo_candidates():
+        data = _get(url, {"location": city, "number": 1, "lang": "zh", "key": QW_KEY})
+        if data and data.get("code") == "200" and data.get("location"):
+            break
+        data = None
+    if not data or not data.get("location"):
         return None
     lid = data["location"][0]["id"]
     _geo_cache[city] = (time.time(), lid)
@@ -62,7 +78,8 @@ def _daily(city: str, horizon: int):
     lid = city_id(city)
     if not lid:
         return None
-    data = _get(f"{QW_HOST}/v7/weather/{horizon}d", {"location": lid, "key": QW_KEY})
+    data = _get("%s/v7/weather/%dd" % (_host(), horizon),
+                {"location": lid, "key": QW_KEY})
     if not data or data.get("code") != "200" or not data.get("daily"):
         return None
 
@@ -119,4 +136,5 @@ def for_date(city: str, day: date):
 
 def status() -> dict:
     """给健康检查用：是否接了真实天气。"""
-    return {"qweather": available(), "cache": len(_geo_cache) + len(_fc_cache)}
+    return {"qweather": available(), "host": _host(),
+            "cache": len(_geo_cache) + len(_fc_cache)}

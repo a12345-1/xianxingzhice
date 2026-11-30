@@ -24,6 +24,9 @@ LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.deepseek.com/v1").rstrip("
 LLM_API_KEY = os.getenv("LLM_API_KEY", "").strip()
 LLM_MODEL = os.getenv("LLM_MODEL", "deepseek-chat").strip()
 QW_KEY = os.getenv("QWEATHER_KEY", "").strip()
+# 和风新版：每个项目有专属 API Host（形如 abc1234xyz.re.qweatherapi.com），
+# 老账号用 devapi.qweather.com；这里留空就用老域名。
+QW_HOST = os.getenv("QWEATHER_HOST", "").strip().rstrip("/")
 TIMEOUT = float(os.getenv("LLM_TIMEOUT", "45"))
 
 # 高德 Web 服务 Key（服务平台必须选「Web服务」）
