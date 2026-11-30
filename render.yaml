@@ -27,3 +27,8 @@ services:
       # 和风天气 Key，用于真实天气（没配就自动回退示例模板）
       - key: QWEATHER_KEY
         sync: false
+      # 高德「Web端(JS API)」Key 与安全密钥：配了就用可缩放的交互地图
+      - key: AMAP_JS_KEY
+        sync: false
+      - key: AMAP_JS_SECRET
+        sync: false

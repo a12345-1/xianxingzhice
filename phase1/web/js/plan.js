@@ -91,7 +91,13 @@ function renderDayNav() {
     </div>`).join("");
 
   document.querySelectorAll("[data-day]").forEach((el) => {
-    el.onclick = () => { DAY = Number(el.dataset.day); OPEN = null; render(); window.scrollTo({ top: 0 }); };
+    el.onclick = () => {
+      DAY = Number(el.dataset.day);
+      OPEN = null;
+      render();
+      if (window.XXMap && MAP_MODE === "js") window.XXMap.focusDay(DAY);
+      window.scrollTo({ top: 0 });
+    };
   });
 }
 
@@ -430,53 +436,90 @@ function renderBottom() {
     <a class="btn sm ghost" href="/tips.html?trip=${TRIP_ID}" style="text-decoration:none">贴士</a>`;
 }
 
-/* ---------------- 地图（高德静态图，多图层叠放） ---------------- */
+/* ---------------- 地图 ---------------- */
+let MAP_MODE = null;      // "js" 交互地图 / "static" 静态图
+
 async function loadMap() {
   const box = document.getElementById("map-card");
   if (!box) return;
   try {
-    const m = await API.tripMap(TRIP_ID);
-    if (!m.layers || !m.layers.length) {
-      const why = m.reason === "NO_AMAP_KEY"
-        ? "配置 AMAP_KEY 后这里会显示路线地图"
-        : "这条行程还没有坐标数据";
-      box.innerHTML = `<div class="card map-card map-empty"><p class="muted">${why}</p></div>`;
-      return;
+    if (MAP_MODE !== "static") {
+      const cfg = await API.mapConfig();
+      if (cfg.enabled) {
+        MAP_MODE = "js";
+        await renderJsMap(box);
+        return;
+      }
     }
-
-    // 每张图覆盖同一视口、只带一个标记，叠起来就是多点地图
-    const layers = m.layers.map((u, k) => `
-      <img src="${u}" alt="行程地图" loading="lazy"
-           style="position:absolute;inset:0;width:100%;height:100%;opacity:${k === 0 ? 1 : 0.99}" />`).join("");
-
-    const legend = m.points.map((p2, k) => `
-      <span class="map-dot">${k + 1}︎</span><span>${esc(p2.name)}</span>`).join("");
-
-    // 桌面端把地图塞进右栏，手机留在顶部
-    const inSide = window.matchMedia("(min-width: 1024px)").matches;
-    const host = inSide ? document.getElementById("side") : box;
-    const html = `
-      <div class="card map-card">
-        <div class="map-canvas" id="map-canvas">${layers}</div>
-        <div class="map-legend">${legend}</div>
-        <div class="map-ops">
-          <button class="btn sm ghost" id="map-export">导出路线图</button>
-          <span class="muted">第 1—${m.points.length} 个点是行程顺序</span>
-        </div>
-      </div>`;
-    if (inSide) {
-      document.body.classList.add("map-in-side");
-      box.innerHTML = "";
-      host.insertAdjacentHTML("afterbegin", html);
-    } else {
-      box.innerHTML = html;
-    }
-
-    const btn = document.getElementById("map-export");
-    if (btn) btn.onclick = () => exportMap(m);
+    MAP_MODE = "static";
+    await renderStaticMap(box);
   } catch (e) {
     box.innerHTML = "";
   }
+}
+
+async function renderJsMap(box) {
+  const cfg = await API.mapConfig();
+  const m = await API.tripMap(TRIP_ID);
+  const points = (m.points || []).map((p) => ({ ...p }));
+
+  // 补上时间与备注，气泡里更好用
+  (DATA.days || []).forEach((d) => d.items.forEach((it) => {
+    const hit = points.find((p) => p.name === it.name && p.day === d.day_index);
+    if (hit) { hit.time = it.start_time; hit.memo = it.memo || ""; }
+  }));
+
+  box.innerHTML = `
+    <div class="card map-card">
+      <div id="js-map" style="width:100%;height:340px;border-radius:8px;overflow:hidden"></div>
+      <div class="map-ops">
+        <button class="btn sm ghost" id="map-all">看全程</button>
+        <span class="muted">拖动缩放地图，点圆点看详情；切换天数会自动飞到当天</span>
+      </div>
+    </div>`;
+
+  try {
+    await window.XXMap.init(document.getElementById("js-map"), {
+      key: cfg.key, security: cfg.security, points,
+    });
+  } catch (e) {
+    // Key 无效 / 网络不通：回退静态图，不让页面空着
+    MAP_MODE = "static";
+    await renderStaticMap(box);
+    return;
+  }
+
+  const all = document.getElementById("map-all");
+  if (all) all.onclick = () => { window.XXMap.focusDay(null); toast("显示全程"); };
+}
+
+
+async function renderStaticMap(box) {
+  const m = await API.tripMap(TRIP_ID);
+  if (!m.layers || !m.layers.length) {
+    const why = m.reason === "NO_AMAP_KEY" || m.reason === "NO_JS_KEY"
+      ? "配置 AMAP_KEY（服务端）或 AMAP_JS_KEY（前端）后这里会显示路线地图"
+      : "这条行程还没有坐标数据";
+    box.innerHTML = `<div class="card map-card map-empty"><p class="muted">${why}</p></div>`;
+    return;
+  }
+  const layers = m.layers.map((u, k) => `
+    <img src="${u}" alt="行程地图" loading="lazy"
+         style="position:absolute;inset:0;width:100%;height:100%;opacity:${k === 0 ? 1 : 0.99}" />`).join("");
+  const legend = m.points.map((p, k) => `<span class="map-dot">${k + 1}︎</span><span>${esc(p.name)}</span>`).join("");
+
+  box.innerHTML = `
+    <div class="card map-card">
+      <div class="map-canvas" id="map-canvas">${layers}</div>
+      <div class="map-legend">${legend}</div>
+      <div class="map-ops">
+        <button class="btn sm ghost" id="map-export">导出路线图</button>
+        <span class="muted">第 1—${m.points.length} 个点是行程顺序</span>
+      </div>
+    </div>`;
+
+  const btn = document.getElementById("map-export");
+  if (btn) btn.onclick = () => exportMap(m);
 }
 
 /* 把各层图叠到画布上导出一张 PNG */

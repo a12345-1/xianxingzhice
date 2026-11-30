@@ -28,6 +28,9 @@ TIMEOUT = float(os.getenv("LLM_TIMEOUT", "45"))
 
 # 高德 Web 服务 Key（服务平台必须选「Web服务」）
 AMAP_KEY = os.getenv("AMAP_KEY", "").strip()
+# 高德「Web端(JS API)」Key 与安全密钥，和上面的 Web 服务 Key 是两类
+AMAP_JS_KEY = os.getenv("AMAP_JS_KEY", "").strip()
+AMAP_JS_SECRET = os.getenv("AMAP_JS_SECRET", "").strip()
 AMAP_TIMEOUT = float(os.getenv("AMAP_TIMEOUT", "8"))
 
 _MODE = os.getenv("MOCK_MODE", "auto").strip().lower()

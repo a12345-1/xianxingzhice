@@ -364,6 +364,18 @@ def saved_page():
     return FileResponse(str(WEB_DIR / "saved.html"))
 
 
+@app.get("/api/map/config")
+def map_config():
+    """前端地图初始化参数。JS API 的 Key 天生在浏览器里，靠域名白名单与安全密钥保护。"""
+    from .config import AMAP_JS_KEY, AMAP_JS_SECRET
+    return {
+        "enabled": bool(AMAP_JS_KEY),
+        "key": AMAP_JS_KEY,
+        "security": AMAP_JS_SECRET,
+        "reason": None if AMAP_JS_KEY else "NO_JS_KEY",
+    }
+
+
 @app.get("/api/trips/{trip_id}/map")
 def trip_map(trip_id: str):
     tid = _trip_id(trip_id)
@@ -374,7 +386,7 @@ def trip_map(trip_id: str):
 def health():
     with db.conn() as c:
         trips = len(c.execute("SELECT id FROM trips").fetchall())
-    from .config import AMAP_KEY
+    from .config import AMAP_KEY, AMAP_JS_KEY
     from .agents import qweather
 
     return {"ok": True, "mock": use_mock(), "poi": len(db.poi_list()), "trips": trips,
@@ -385,4 +397,5 @@ def health():
                 "llm": bool(llm.available()),
                 "amap": bool(AMAP_KEY),
                 "qweather": qweather.available(),
+                "amap_js": bool(AMAP_JS_KEY),
             }}
