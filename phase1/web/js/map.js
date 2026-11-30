@@ -6,7 +6,8 @@
 
   let map = null;
   let markers = [];
-  let line = null;
+  let lines = [];
+  let segments = [];
   let points = [];
   let currentDay = null;
   let info = null;
@@ -31,7 +32,8 @@
   function clear() {
     markers.forEach((m) => map.remove(m));
     markers = [];
-    if (line) { map.remove(line); line = null; }
+    lines.forEach((l) => map.remove(l));
+    lines = [];
     if (info) { info.close(); info = null; }
   }
 
@@ -67,15 +69,30 @@
       map.add(marker);
     });
 
-    if (path.length > 1) {
-      line = new window.AMap.Polyline({
+    const segs = (currentDay == null ? segments : segments.filter((s2) => s2.day === currentDay));
+    if (segs.length) {
+      segs.forEach((seg) => {
+        if (!seg.path || seg.path.length < 2) return;
+        const pl = new window.AMap.Polyline({
+          path: seg.path,
+          strokeColor: seg.mode === "walk" ? "#7A8CA3" : "#2B4A8B",
+          strokeWeight: seg.mode === "walk" ? 3 : 4,
+          strokeOpacity: 0.8,
+          showDir: true,
+        });
+        lines.push(pl);
+        map.add(pl);
+      });
+    } else if (path.length > 1) {
+      const pl = new window.AMap.Polyline({
         path,
         strokeColor: "#2B4A8B",
         strokeWeight: 4,
         strokeOpacity: 0.75,
         showDir: true,
       });
-      map.add(line);
+      lines.push(pl);
+      map.add(pl);
     }
 
     map.setFitView(markers, false, [60, 60, 60, 60]);
@@ -85,6 +102,7 @@
     async init(el, opts) {
       await ensureSDK(opts.key, opts.security);
       points = opts.points || [];
+      segments = opts.segments || [];
       map = new window.AMap.Map(el, {
         zoom: 12,
         viewMode: "2D",
@@ -102,7 +120,7 @@
       return points.some((p) => p.day === day);
     },
     destroy() {
-      if (map) { map.destroy(); map = null; markers = []; line = null; info = null; }
+      if (map) { map.destroy(); map = null; markers = []; lines = []; info = null; }
     },
   };
 })();

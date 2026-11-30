@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """业务编排（单人 MVP）：解析 → 生成 → 校验 → 预算 → 贴士 → 规格化输出。"""
 import re
+import math
 import time
 
 from . import db, llm, spec
@@ -978,3 +979,54 @@ def map_payload(tid):
         "reason": None,
         "points": points,
     }
+
+
+def _km_two(a, b):
+    """两点球面距离（a/b 都是 (lat, lng)），单位公里。"""
+    lat1, lng1 = a
+    lat2, lng2 = b
+    if lat1 is None or lat2 is None:
+        return 999
+    r = 6371.0
+    dlat = math.radians(lat2 - lat1)
+    dlng = math.radians(lng2 - lng1)
+    h = (math.sin(dlat / 2) ** 2
+         + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlng / 2) ** 2)
+    return 2 * r * math.asin(min(1, math.sqrt(h)))
+
+
+# ---------------------------------------------------------------- 真实路线
+def route_payload(tid, day=None):
+    """把一天里相邻两点的真实路径拼起来；拿不到就给直线，前端照画不误。"""
+    from . import amap
+
+    trip = db.trip_get(tid)
+    if not trip:
+        return {"segments": [], "reason": "NOT_FOUND"}
+
+    rows = sorted(db.items_get(tid), key=lambda x: (x["day_index"], x["seq"]))
+    pts = []
+    for it in rows:
+        if day and it["day_index"] != int(day):
+            continue
+        poi = db.poi_by_id(it.get("poi_id"))
+        if not poi or not poi.get("lat"):
+            continue
+        pts.append({"day": it["day_index"], "name": it["name"], "type": it["type"],
+                    "lng": poi["lng"], "lat": poi["lat"]})
+
+    segments = []
+    for i in range(len(pts) - 1):
+        a, b = pts[i], pts[i + 1]
+        if a["day"] != b["day"]:
+            continue
+        o = "%s,%s" % (a["lng"], a["lat"])
+        d = "%s,%s" % (b["lng"], b["lat"])
+        mode = "walk" if _km_two((a["lat"], a["lng"]), (b["lat"], b["lng"])) <= 1.2 else "drive"
+        path = amap.direction(o, d, mode) or [[float(a["lng"]), float(a["lat"])],
+                                              [float(b["lng"]), float(b["lat"])]]
+        segments.append({"day": a["day"], "from": a["name"], "to": b["name"],
+                         "mode": mode, "real": bool(path) and len(path) > 2, "path": path})
+
+    return {"segments": segments, "reason": None if segments else "NO_COORDS",
+            "amap": bool(getattr(amap, "AMAP_KEY", ""))}

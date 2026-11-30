@@ -474,14 +474,24 @@ async function renderJsMap(box) {
       <div id="js-map" style="width:100%;height:340px;border-radius:8px;overflow:hidden"></div>
       <div class="map-ops">
         <button class="btn sm ghost" id="map-all">看全程</button>
+        <span class="tag" id="map-day-label">D1</span>
         <span class="muted">拖动缩放地图，点圆点看详情；切换天数会自动飞到当天</span>
       </div>
     </div>`;
 
+  let segments = [];
+  try {
+    const route = await API.tripRoute(TRIP_ID);
+    segments = route.segments || [];
+  } catch (e) { /* 路线拿不到就用直线 */ }
+
   try {
     await window.XXMap.init(document.getElementById("js-map"), {
-      key: cfg.key, security: cfg.security, points,
+      key: cfg.key, security: cfg.security, points, segments,
     });
+    window.XXMap.focusDay(DAY);      // 默认只显示当天
+    const cnt = document.getElementById("map-day-label");
+    if (cnt) cnt.textContent = `D${DAY} · ${points.filter((p) => p.day === DAY).length} 个点`;
   } catch (e) {
     // Key 无效 / 网络不通：回退静态图，不让页面空着
     MAP_MODE = "static";

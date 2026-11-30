@@ -83,9 +83,14 @@ def earliest(poi: dict) -> int:
     return rng[0] if rng else 0
 
 
-def _score(poi: dict, need: dict) -> int:
+def _score(poi: dict, need: dict) -> float:
+    """候选排序分：兴趣匹配 + 高德评分（评分越高越靠前）。"""
     tags = set((poi.get("tags") or "").split(";"))
-    return sum(2 for t in need.get("interests") or [] if t in tags)
+    hit = sum(2 for t in need.get("interests") or [] if t in tags)
+    rating = float(poi.get("rating") or 0)
+    # 评分 4.0 起算，最多加 3 分，避免评分把兴趣完全压掉
+    bonus = max(0.0, min((rating - 4.0) * 3, 3.0)) if rating else 0.0
+    return hit + bonus
 
 
 def _plan_local(need: dict, pois: list, days: int) -> list:

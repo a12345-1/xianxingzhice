@@ -364,6 +364,12 @@ def saved_page():
     return FileResponse(str(WEB_DIR / "saved.html"))
 
 
+@app.get("/api/trips/{trip_id}/route")
+def trip_route(trip_id: str, day: int = None):
+    tid = _trip_id(trip_id)
+    return service.route_payload(tid, day)
+
+
 @app.get("/api/map/config")
 def map_config():
     """前端地图初始化参数。JS API 的 Key 天生在浏览器里，靠域名白名单与安全密钥保护。"""

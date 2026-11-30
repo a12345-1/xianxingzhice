@@ -16,7 +16,7 @@ SYSTEM = """你是行程规划助手。只从给定的 candidates 里挑地点�
 1. 按天分配，每天 2—3 个景点（type=attraction）；
 2. **每天必须有 2 家餐饮**：一家当午饭（11:00—13:00 营业），一家当晚饭（17:00—20:00 营业），
    不要让两顿饭排在一起，也不要拿夜市/大排档当午饭；
-3. 同一天的地点尽量在同一个 area，避免来回跑；
+3. 同一天的地点尽量在同一个 area，避免来回跑；评分（rating）高的优先；
 4. 全程不能重复使用同一个地点；
 5. 不要输出时间、不要输出价格，只输出名字。
 
@@ -29,7 +29,8 @@ def propose(need, cand):
     """让模型按天挑点；返回 (plan_dict, note) 或 (None, None)。"""
     brief = [
         {"name": p["name"], "type": p["type"], "area": p["area"],
-         "price": p["price"], "stay_min": p["stay_min"], "tags": p["tags"]}
+         "price": p["price"], "stay_min": p["stay_min"], "tags": p["tags"],
+         "rating": p.get("rating")}
         for p in cand
     ]
     payload = {"days": int(need.get("days") or 2), "city": need.get("city"),

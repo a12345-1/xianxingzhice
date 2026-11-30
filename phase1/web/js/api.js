@@ -24,6 +24,8 @@ const API = {
   health: () => request("/api/health"),
   tripMap: (tripId) => request(`/api/trips/${tripId}/map`),
   mapConfig: () => request("/api/map/config"),
+  tripRoute: (tripId, day) =>
+    request(`/api/trips/${tripId}/route${day ? "?day=" + day : ""}`),
   generate: (raw_text, day_count, budget_limit, city, force, daysFromUi, startDate, people, origin) =>
     request("/api/trips/generate", {
       method: "POST",

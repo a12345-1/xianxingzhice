@@ -7,6 +7,11 @@ Key 申请：https://lbs.amap.com → 应用管理 → 添加 Key → 服务平�
 import re
 import time
 
+try:
+    import httpx
+except ImportError:
+    httpx = None
+
 from .config import AMAP_KEY, AMAP_TIMEOUT
 
 # 高德分类编码：风景名胜 / 餐饮服务 / 住宿服务
@@ -172,3 +177,48 @@ def _get(client, city, types, keyword, offset):
     if str(data.get("status")) != "1":
         raise AmapError(f"高德返回 {data.get('info')}（{data.get('infocode')}）")
     return data
+
+
+_DIR_CACHE = {}
+
+
+def direction(origin, dest, mode="driving"):
+    """两点之间的真实路线折线。origin/dest 是 (lng, lat) 字符串。
+
+    返回 [[lng, lat], ...]；失败返回 None（调用方回退直线）。
+    """
+    if not AMAP_KEY or httpx is None:
+        return None
+    key = (mode, origin, dest)
+    if key in _DIR_CACHE:
+        return _DIR_CACHE[key]
+
+    api = "walking" if mode == "walk" else "driving"
+    url = f"https://restapi.amap.com/v3/direction/{api}"
+    try:
+        r = httpx.get(url, params={"origin": origin, "destination": dest, "key": AMAP_KEY},
+                      timeout=AMAP_TIMEOUT)
+        data = r.json()
+    except Exception:
+        return None
+
+    if data.get("status") != "1":
+        return None
+    paths = (data.get("route") or {}).get("paths") or []
+    if not paths:
+        return None
+
+    coords = []
+    for step in paths[0].get("steps") or []:
+        for pair in (step.get("polyline") or "").split(";"):
+            if not pair:
+                continue
+            try:
+                lng, lat = pair.split(",")
+                coords.append([float(lng), float(lat)])
+            except ValueError:
+                continue
+    if len(coords) < 2:
+        return None
+    _DIR_CACHE[key] = coords
+    return coords
