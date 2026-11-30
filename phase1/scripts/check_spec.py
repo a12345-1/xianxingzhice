@@ -135,11 +135,11 @@ def main():
     # ---------- 错误码
     r5 = c.post("/api/trips/generate", json={"raw_text": "", "day_count": 2})
     check(r5.status_code == 400, "空需求返回 400")
-    check(r5.json()["detail"]["code"] == "INSUFFICIENT_INFO", "错误码 INSUFFICIENT_INFO")
-    check(bool(CJK.search(r5.json()["detail"]["message"])), "错误 message 是中文")
+    check(r5.json()["code"] == "INVALID_INPUT", "错误码 INVALID_INPUT（原 INSUFFICIENT_INFO 已并入）")
+    check(bool(CJK.search(r5.json()["message"])), "错误 message 是中文")
 
     r6 = c.get("/api/trips/tr_not_exist_0000")
-    check(r6.status_code == 404 and r6.json()["detail"]["code"] == "NOT_FOUND", "不存在的行程 404")
+    check(r6.status_code == 404 and r6.json()["code"] == "NOT_FOUND", "不存在的行程 404")
 
     # 回归：预算留空时前端传 null，不能 422
     r7 = c.post("/api/trips/generate",
@@ -158,9 +158,9 @@ def main():
                  json={"raw_text": "去三亚玩5天，预算300，要住海景房", "day_count": 5,
                        "budget_limit": 300})
     check(low.status_code == 400, "TC-04 预算不足返回 400")
-    check(low.json()["detail"]["code"] == "BUDGET_TOO_LOW", "错误码 BUDGET_TOO_LOW")
-    check(len(low.json()["detail"].get("suggestions") or []) >= 2, "给了至少 2 条平替建议")
-    check(low.json()["detail"]["minimum"] > 300, "最低估算大于用户预算")
+    check(low.json()["code"] == "BUDGET_TOO_LOW", "错误码 BUDGET_TOO_LOW")
+    check(len(low.json().get("suggestions") or []) >= 2, "给了至少 2 条平替建议")
+    check(low.json()["minimum"] > 300, "最低估算大于用户预算")
 
     forced = c.post("/api/trips/generate",
                     json={"raw_text": "去北京两天", "day_count": 2, "budget_limit": 200,
@@ -205,13 +205,13 @@ def main():
 
     r9 = c.post("/api/trips/generate", json={"raw_text": "去三亚玩两天", "day_count": 2})
     check(r9.status_code == 400, "未收录城市返回 400")
-    check(r9.json()["detail"]["code"] == "NO_DATA", "错误码 NO_DATA 且不静默回退")
+    check(r9.json()["code"] == "NO_DATA", "错误码 NO_DATA 且不静默回退")
 
     # TC-05：不认识的地方（霍格沃茨）绝不生成假行程
     for phrase in ("去霍格沃茨玩两天，预算 1000", "霍格沃茨2天", "霍格沃茨玩两天"):
         r10 = c.post("/api/trips/generate", json={"raw_text": phrase, "day_count": 2})
         check(r10.status_code == 400, f"「{phrase}」返回 400 而不是编造行程")
-        check(r10.json()["detail"]["code"] == "UNKNOWN_CITY", f"「{phrase}」错误码 UNKNOWN_CITY")
+        check(r10.json()["code"] == "UNKNOWN_CITY", f"「{phrase}」错误码 UNKNOWN_CITY")
 
     print()
     if errors:

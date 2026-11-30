@@ -11,6 +11,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import db, service
+from . import db, service, errors
 from . import amap
 from . import llm
 from .config import WEB_DIR, use_mock
@@ -36,15 +37,38 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 
 @app.exception_handler(RequestValidationError)
 async def _on_invalid(request, exc):
-    """把 Pydantic 的英文 422 变成中文 400，方便前端直接提示。"""
-    fields = []
-    for e in exc.errors():
-        loc = [str(x) for x in e.get("loc", []) if x != "body"]
-        fields.append(".".join(loc) or "body")
-    return JSONResponse(status_code=400, content={
-        "status": "error", "code": "INVALID_INPUT",
-        "message": "请求参数不合法：" + ("、".join(fields) or "body"),
-    })
+    """参数校验失败：翻译成人话，英文字段名只放进 field / hint。"""
+    code, field, hint = errors.field_error(exc.errors())
+    body, status = errors.error(code, field=field, hint=hint)
+    return JSONResponse(status_code=status, content=body)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _on_http(request, exc):
+    """统一成顶层结构：业务代码里 detail 是字典就摊平，否则包一层。"""
+    detail = exc.detail
+    if isinstance(detail, dict) and detail.get("code"):
+        body, status = errors.error(
+            detail["code"],
+            message=detail.get("message"),
+            hint=detail.get("hint"),
+            field=detail.get("field"),
+            retryable=detail.get("retryable"),
+        )
+        # 业务附加字段（建议清单、最低预算、可选城市…）原样带回，前端要用
+        for k, v in detail.items():
+            if k not in ("status", "code", "message", "hint", "field", "retryable"):
+                body[k] = v
+        return JSONResponse(status_code=exc.status_code, content=body)
+    body, status = errors.error("SERVER_ERROR", message=str(detail) if exc.status_code < 500 else None,
+                                hint="HTTP %d" % exc.status_code)
+    return JSONResponse(status_code=exc.status_code, content=body)
+
+
+@app.exception_handler(Exception)
+async def _on_any(request, exc):
+    body, status = errors.error("SERVER_ERROR", hint="%s: %s" % (type(exc).__name__, exc))
+    return JSONResponse(status_code=status, content=body)
 
 
 # ---------------------------------------------------------------- 请求体
@@ -87,7 +111,7 @@ def _trip_id(trip_id: str) -> int:
         tid = int(trip_id)
     if not tid or not db.trip_get(tid):
         raise HTTPException(404, detail={"status": "error", "code": "NOT_FOUND",
-                                         "message": "这份行程已不在了，请重新生成"})
+                                         "message": "这份行程已经不在了"})
     return tid
 
 
@@ -96,11 +120,15 @@ def _trip_id(trip_id: str) -> int:
 def generate(body: GenerateIn):
     text = (body.raw_text or "").strip()
     if not text:
-        raise HTTPException(400, detail={"status": "error", "code": "INSUFFICIENT_INFO",
-                                         "message": "先说说想去哪、玩几天", "missing": ["raw_text"]})
+        raise HTTPException(400, detail={"status": "error", "code": "INVALID_INPUT",
+                                         "message": "先说一句想去哪，比如「去杭州两天」",
+                                         "hint": "raw_text 为空", "field": "raw_text",
+                                         "retryable": False})
     if not (1 <= int(body.day_count) <= 15):
-        raise HTTPException(400, detail={"status": "error", "code": "INSUFFICIENT_INFO",
-                                         "message": "天数需要在 1—15 天之间", "missing": ["day_count"]})
+        raise HTTPException(400, detail={"status": "error", "code": "INVALID_INPUT",
+                                         "message": "天数填得不对，要在 1 到 15 天之间",
+                                         "hint": "day_count=%s，超出 [1,15]" % body.day_count,
+                                         "field": "day_count", "retryable": False})
 
     t0 = time.perf_counter()
     try:
@@ -119,22 +147,22 @@ def generate(body: GenerateIn):
         suggestions.append("换一个周边低成本目的地")
         raise HTTPException(400, detail={
             "status": "error", "code": "BUDGET_TOO_LOW",
-            "message": f"预算 ¥{e.budget} 无法满足 {e.city} {e.days} 天的行程"
-                       f"（按最低标准约需 ¥{e.need_min}）",
+            "message": f"{e.budget} 块玩 {e.days} 天不够，最少也要 {e.need_min}",
             "budget": e.budget, "days": e.days, "minimum": e.need_min,
             "suggestions": suggestions, "allow_force": True,
         })
     except service.UnknownCity:
         raise HTTPException(400, detail={
             "status": "error", "code": "UNKNOWN_CITY",
-            "message": "没太理解要去哪。可以直接说「去杭州两天」「北京三日游」；"
-                       f"目前收录：{'、'.join(db.cities())}",
+            "message": "没太看懂要去哪，可以直接说「去杭州两天」",
+            "hint": "目前收录：" + "、".join(db.cities()),
             "supported": db.cities(),
         })
     except service.NoCityData as e:
         raise HTTPException(400, detail={
             "status": "error", "code": "NO_DATA",
-            "message": f"目前只收录了 {('、'.join(e.cities))} 的景点数据，{e.city} 还在补充",
+            "message": f"{e.city} 还没有数据，换一个城市试试",
+            "hint": "目前收录：" + "、".join(e.cities),
             "supported": e.cities,
         })
     data["meta"]["elapsed_ms"] = int((time.perf_counter() - t0) * 1000)
