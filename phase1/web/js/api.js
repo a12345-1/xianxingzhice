@@ -1,7 +1,14 @@
 /* 接口封装 —— 严格对应 docs/接口数据字段说明.md */
 async function request(url, options = {}) {
   const opt = { headers: { "Content-Type": "application/json" }, ...options };
-  const res = await fetch(url, opt);
+  let res;
+  try {
+    res = await fetch(url, opt);
+  } catch (e) {
+    const err = new Error("连不上服务器");
+    err.status = 0;          // 0 = 网络层失败（常见于服务休眠唤醒中）
+    throw err;
+  }
   if (!res.ok) {
     let msg = `请求失败（${res.status}）`;
     let detail = null;

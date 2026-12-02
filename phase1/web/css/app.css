@@ -395,3 +395,9 @@ body.drag-lock { overflow: hidden; }
   .side .map-card { margin: 0 0 12px; }
   .side .map-canvas { padding-bottom: 62%; }
 }
+
+
+/* 服务唤醒提示 */
+.cold { background: #fff9ec; border-left: 3px solid #c98a00; margin-bottom: 12px; padding: 12px 14px; }
+.cold strong { font-size: 14px; }
+.cold .hint { margin: 6px 0 8px; }

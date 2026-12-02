@@ -75,6 +75,62 @@ function loadPref() {
   } catch (e) { /* ignore */ }
 }
 
+/* ---------- 服务唤醒提示（Render 免费版休眠后首次访问会慢/503） ---------- */
+let coldTimer = null;
+
+function isColdError(e) {
+  const s = e && e.status;
+  return s === 0 || s === 502 || s === 503 || s === 504;
+}
+
+function showColdStart() {
+  let box = document.getElementById("cold");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "cold";
+    box.className = "card cold";
+    const host = document.querySelector(".form-col") || document.body;
+    host.insertBefore(box, host.firstChild);
+  }
+  let left = 40;
+  const render = () => {
+    box.innerHTML = `
+      <strong>服务正在启动，稍等一下</strong>
+      <p class="hint">免费服务器闲久了会休眠，第一次打开要 30—50 秒。
+        大约还剩 <b>${left}</b> 秒，也可以直接点重试。</p>
+      <button class="btn sm ghost" id="cold-retry">马上重试</button>`;
+    const b = document.getElementById("cold-retry");
+    if (b) b.onclick = () => { left = 0; tick(); };
+  };
+
+  const tick = async () => {
+    clearTimeout(coldTimer);
+    if (left <= 0) {
+      try {
+        await API.health();
+        hideColdStart();
+        loadCities();
+        loadAiBadge();
+        loadRecent();
+        return;
+      } catch (e) { left = 5; }
+    }
+    render();
+    left = Math.max(0, left - 5);
+    coldTimer = setTimeout(tick, 5000);
+  };
+
+  render();
+  left = 35;
+  coldTimer = setTimeout(tick, 5000);
+}
+
+function hideColdStart() {
+  clearTimeout(coldTimer);
+  const box = document.getElementById("cold");
+  if (box) box.remove();
+}
+
 /* ---------- 人数步进器 ---------- */
 function renderPeople() {
   $("people").textContent = state.people == null ? "—" : state.people;
@@ -168,6 +224,7 @@ async function submit(force, dayOverride, answers) {
     savePref();
     location.href = `/plan.html?trip=${encodeURIComponent(trip.trip_id)}`;
   } catch (e) {
+    if (isColdError(e)) { showColdStart(); btn.disabled = false; btn.textContent = "生成我的行程"; return; }
     const d = e.detail || {};
     if (d.code === "UNKNOWN_CITY") {
       showCityAsk(d.supported || []);
@@ -431,7 +488,10 @@ async function loadRecent() {
         } catch (e) { toast(e.message); }
       };
     });
-  } catch (e) { $("recent").innerHTML = ""; }
+  } catch (e) {
+    $("recent").innerHTML = "";
+    if (isColdError(e)) showColdStart();
+  }
 }
 
 /* ---------- 事件 ---------- */
