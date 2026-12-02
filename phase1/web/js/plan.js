@@ -340,7 +340,7 @@ function itemCard(it) {
       ${tags || src || hours ? `<div class="tags">${tags}${src}${hours}</div>` : ""}
       ${warns && conflict ? `<div class="warnline">⚠ ${warns}</div>` : ""}
       <div class="item-actions">
-        <button class="btn sm ghost" data-act="swap" data-id="${esc(it.item_id)}">换一个</button>
+        <button class="btn sm ghost" data-act="swap" data-id="${esc(it.item_id)}">替换</button>
         <button class="btn sm ghost" data-act="dur" data-id="${esc(it.item_id)}">调时长</button>
         <button class="btn sm danger" data-act="del" data-id="${esc(it.item_id)}">删除</button>
       </div>
@@ -392,7 +392,9 @@ function renderSide() {
   // 当天预算占比：用“日均预算”做分母，条形才是动态的
   const days = (DATA.days || []).length || 1;
   const dayLimit = b.limit ? Math.round(b.limit / days) : 0;
-  const dayPct = dayLimit ? Math.min(100, Math.round(d.day_cost / dayLimit * 100)) : 0;
+  const rawPct = dayLimit ? Math.round(d.day_cost / dayLimit * 100) : 0;
+  const dayPct = rawPct;                       // 文字用真实比率
+  const barPct = Math.min(100, rawPct);        // 进度条封顶
   const dayOver = dayLimit && d.day_cost > dayLimit;
   const dayTotal = d.day_cost || 1;
   const catRow = (label, key) => {
@@ -404,12 +406,13 @@ function renderSide() {
 
   document.getElementById("side").innerHTML = `
     <div class="card">
-      <h2>当天预算 ${yuan(d.day_cost)}${dayLimit ? `<span class="muted" style="font-size:12px;font-weight:400"> / 日均 ${yuan(dayLimit)}（${dayPct}%）</span>` : ""}</h2>
+      <h2>当天预算 ${yuan(d.day_cost)}${dayLimit ? `<span class="muted" style="font-size:12px;font-weight:400"> / 日均 ${yuan(dayLimit)}（${dayPct}%）</span>` : ""}
+        ${dayOver ? `<span class="hint over" style="font-size:12px">超出约 ${yuan(d.day_cost - dayLimit)}</span>` : ""}</h2>
       <div class="stacked">${["ticket", "food", "transport", "hotel"].map((k) => {
         const amt = dayCats[k] || 0;
         return amt ? `<span title="¥${amt}" style="width:${(amt / (d.day_cost || 1) * 100).toFixed(1)}%;background:${CAT_COLOR[k]}"></span>` : "";
       }).join("")}</div>
-      ${dayLimit ? `<div class="bar ${dayOver ? "warn" : ""}"><i style="width:${Math.max(dayPct, 2)}%"></i></div>` : ""}
+      ${dayLimit ? `<div class="bar ${dayOver ? "warn" : ""}"><i style="width:${Math.max(barPct, 2)}%"></i></div>` : ""}
       ${catRow("门票", "ticket")}
       ${catRow("餐饮", "food")}
       ${catRow("交通", "transport")}
@@ -471,7 +474,10 @@ async function renderJsMap(box) {
 
   box.innerHTML = `
     <div class="card map-card">
-      <div id="js-map" style="width:100%;height:340px;border-radius:8px;overflow:hidden"></div>
+      <div id="js-map" style="width:100%;height:340px;border-radius:8px;overflow:hidden;
+           display:flex;align-items:center;justify-content:center;background:#f4f6f9;color:#6b7485;font-size:13px">
+        地图加载中…
+      </div>
       <div class="map-ops">
         <button class="btn sm ghost" id="map-all">看全程</button>
         <span class="tag" id="map-day-label">D1</span>
@@ -485,17 +491,23 @@ async function renderJsMap(box) {
     segments = route.segments || [];
   } catch (e) { /* 路线拿不到就用直线 */ }
 
+  const el = document.getElementById("js-map");
+  if (el) el.textContent = "";
   try {
-    await window.XXMap.init(document.getElementById("js-map"), {
+    await window.XXMap.init(el, {
       key: cfg.key, security: cfg.security, points, segments,
     });
     window.XXMap.focusDay(DAY);      // 默认只显示当天
     const cnt = document.getElementById("map-day-label");
     if (cnt) cnt.textContent = `D${DAY} · ${points.filter((p) => p.day === DAY).length} 个点`;
   } catch (e) {
-    // Key 无效 / 网络不通：回退静态图，不让页面空着
-    MAP_MODE = "static";
-    await renderStaticMap(box);
+    // Key 无效 / 网络不通：先给重试入口，再回退静态图
+    box.innerHTML = `<div class="card map-card map-empty">
+      <p class="muted">地图没加载出来，可能是网络或 Key 的问题</p>
+      <button class="btn sm ghost" id="map-retry">重试</button>
+    </div>`;
+    const rb = document.getElementById("map-retry");
+    if (rb) rb.onclick = () => { MAP_MODE = null; loadMap(); };
     return;
   }
 

@@ -96,9 +96,11 @@ function validate() {
   $("text").classList.remove("invalid");
   $("budget").classList.remove("invalid");
 
-  if (text.length < 4) {
+  // 目的地、天数、人数齐了就能生成，描述可以留空
+  const formReady = state.city && state.days && state.people;
+  if (!formReady && text.length < 4) {
     $("text").classList.add("invalid");
-    errs.push("多说一句，比如想去哪、玩几天");
+    errs.push("补一句想去哪，或者在下面选好目的地、天数、人数");
   }
   else if (state.days != null && (state.days < 1 || state.days > 15)) errs.push("天数填 1–15 天");
   if (state.budget !== null && state.budget > 0 && state.budget < 100) {

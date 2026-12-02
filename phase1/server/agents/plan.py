@@ -27,6 +27,18 @@ SYSTEM = """你是短途行程规划师。基于候选地点生成 {days} 天行
 "start":"09:30","duration_min":90,"cost":0}}]}}]}}"""
 
 
+def _fill_missing_hotels(picked, days, fixes):
+    """3 天 2 晚就该有两晚住宿：缺的晚上沿用同一家酒店，并注明天数。"""
+    last = None
+    for p in picked:
+        if p.get("hotel"):
+            last = p["hotel"]
+        elif last and p["day"] < days:
+            p["hotel"] = last
+            fixes.append("第 %d 晚没有住宿，沿用「%s」" % (p["day"], last["name"]))
+    return picked
+
+
 def plan_days(need: dict, pois: list):
     """返回 (按天的条目列表, 规划说明)。
 
@@ -207,7 +219,7 @@ def _km(a, b):
     return 2 * 6371 * math.asin(math.sqrt(h))
 
 
-def _entry(poi: dict, start_min: int) -> dict:
+def _entry(poi: dict, start_min: int, meal=None) -> dict:
     return {
         "type": poi["type"],
         "name": poi["name"],
@@ -218,6 +230,7 @@ def _entry(poi: dict, start_min: int) -> dict:
         "area": poi["area"],
         "tags": poi["tags"],
         "note": "",
+        "meal": meal,
     }
 
 # ---------------------------------------------------------------- 模型提议 + 代码把关
@@ -467,6 +480,14 @@ def _plan_guarded(need: dict, pois: list, days: int):
                      "theme": (p["spots"][0]["area"] if p["spots"] else "市区"),
                      "items": items})
 
+    _fill_missing_hotels(picked, days, fixes)
+    plan = []
+    for p in picked:
+        items = _schedule_day(p["spots"], p["foods"], p["hotel"], p["day"], days)
+        plan.append({"day": p["day"],
+                     "theme": (p["spots"][0]["area"] if p["spots"] else "市区"),
+                     "items": items})
+
     plan, extra = _fix_food_clash(plan)
     fixes.extend(extra)
 
@@ -581,8 +602,31 @@ def _anchor_meals(picked, cand, used, fixes):
                 foods[idx] = best
 
 
+def _nn_order(spots, hotel=None):
+    """顺路排序：从酒店（没有就从第一个点）出发，每次走最近的下一站。"""
+    rest = list(spots)
+    if not rest:
+        return rest
+    out = []
+    if hotel:
+        cur = hotel
+        while rest:
+            rest.sort(key=lambda x: _km(cur, x))
+            cur = rest.pop(0)
+            out.append(cur)
+    else:
+        cur = rest.pop(0)
+        out.append(cur)
+        while rest:
+            rest.sort(key=lambda x: _km(cur, x))
+            cur = rest.pop(0)
+            out.append(cur)
+    return out
+
+
 def _schedule_day(spots, foods, hotel, day_index, days):
     """按时间窗排一天：上午景点 → 午饭 → 下午景点 → 晚饭 → 住宿。"""
+    spots = _nn_order(spots, hotel)
     items, t = [], DAY_START
     rest = list(spots)
     pool = list(foods)
@@ -607,7 +651,7 @@ def _schedule_day(spots, foods, hotel, day_index, days):
     if lunch:
         t = max(t, LUNCH_AT, earliest(lunch))
         t = min(t, 13 * 60 + 30)
-        items.append(_entry(lunch, t))
+        items.append(_entry(lunch, t, "lunch"))
         t = t + int(lunch["stay_min"] or 60) + BUFFER_MIN
 
     # 下午：最多逛到 17:15
@@ -618,7 +662,7 @@ def _schedule_day(spots, foods, hotel, day_index, days):
     if dinner:
         t = max(t, DINNER_AT, earliest(dinner))
         t = min(t, 19 * 60 + 30)
-        items.append(_entry(dinner, t))
+        items.append(_entry(dinner, t, "dinner"))
         t = t + int(dinner["stay_min"] or 60) + BUFFER_MIN
 
     # 住宿

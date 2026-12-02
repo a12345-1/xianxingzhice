@@ -483,7 +483,14 @@ def _retime(tid, day, start_min=None):
             continue
         dur = int(it["duration_min"] or 0)
         if it["type"] == "food":
-            t = max(t, LUNCH_MIN if t < 13 * 60 else DINNER_MIN)
+            meal = (it.get("meal") or "").strip()
+            if meal == "lunch":
+                # 午饭锁在 11:30—14:00，跨天调换后也不会被排到 17:30
+                t = min(max(t, LUNCH_MIN), 14 * 60)
+            elif meal == "dinner":
+                t = min(max(t, DINNER_MIN), 20 * 60)
+            else:
+                t = max(t, LUNCH_MIN if t < 13 * 60 else DINNER_MIN)
             # 夜市/大排档晚上才开门，别硬塞到午饭
             o = _open_min(db.poi_by_id(it.get("poi_id")))
             if o and t < o:
@@ -649,15 +656,18 @@ def candidates(tid, item_id, limit=8, q=None):
     if not it or not trip:
         return []
     used = {x["poi_id"] for x in db.items_get(tid) if x.get("poi_id")}
-    pool = [p for p in db.poi_list(trip["city"])
-            if p["id"] not in used and p["type"] == it["type"]]
+    pool = [p for p in db.poi_list(trip["city"]) if p["type"] == it["type"]]
     if q:
+        # 搜索时把“已在行程里”的点也放进来，否则搜「灵隐」会空
         pool = [p for p in pool if q in (p["name"] or "") or q in (p.get("tags") or "")]
+    else:
+        pool = [p for p in pool if p["id"] not in used]
     pool.sort(key=lambda p: (0 if p["area"] == (it.get("area") or "") else 1, p["name"]))
     return [{
         "poi_id": p["id"], "name": p["name"], "area": p["area"],
         "price": int(float(p["price"] or 0)), "stay_min": p["stay_min"],
         "open_hours": p.get("open_hours"),
+        "in_trip": p["id"] in used,
     } for p in pool[:limit]]
 
 
