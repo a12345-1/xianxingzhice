@@ -212,7 +212,39 @@ def _plan_local(need: dict, pois: list, days: int) -> list:
             "theme": f"{area or '市区'} · {'、'.join((need.get('interests') or ['经典路线'])[:2])}",
             "items": items,
         })
-    return out
+    return _clamp_durations(out)
+
+
+def _clamp_durations(plan):
+    """把每条景点的时长压进所属时段窗（本地排程用，规则同 _schedule_day）。"""
+    for day in plan:
+        has_lunch = any(x["type"] == "food" and _to_min_hhmm(x.get("start")) < 15 * 60
+                        for x in day["items"])
+        has_dinner = any(x["type"] == "food" and _to_min_hhmm(x.get("start")) >= 15 * 60
+                         for x in day["items"])
+        am_end = LUNCH_ANCHOR[0] if has_lunch else MORNING[1]
+        ev_start = DINNER_ANCHOR[1] if has_dinner else EVENING[0]
+        for it in day["items"]:
+            if it.get("type") not in ("spot", "attraction"):
+                continue
+            start = _to_min_hhmm(it.get("start"))
+            dur = int(it.get("duration_min") or 0)
+            if start < am_end:
+                limit = am_end
+            elif start < ev_start:
+                # 午饭后的景点必须落在 13:30 之后
+                if start < AFTERNOON[0]:
+                    start = AFTERNOON[0]
+                    it["start"] = _fmt(start)
+                limit = AFTERNOON[1]
+            else:
+                # 晚间景点不早于 19:00（有晚餐 19:30）
+                if start < ev_start:
+                    start = ev_start
+                    it["start"] = _fmt(start)
+                limit = EVENING[1]
+            it["duration_min"] = max(30, min(dur, max(30, limit - start)))
+    return plan
 
 
 def _weather_for(need, day):

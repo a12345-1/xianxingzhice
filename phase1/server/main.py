@@ -29,6 +29,13 @@ from .config import WEB_DIR, use_mock
 @asynccontextmanager
 async def lifespan(app):
     db.init()
+    try:
+        from . import seed_demo
+        n = seed_demo.ensure_demo_trips()
+        if n:
+            print("[seed] 已预置 %d 条示例行程" % n)
+    except Exception as e:                      # 预置失败不影响服务启动
+        print("[seed] 预置失败：%s" % e)
     yield
 
 
