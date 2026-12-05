@@ -233,6 +233,7 @@ def build(trip, need, items, conflicts, tips=None, agents=None, elapsed_ms=None)
                 "end_time": _min_to_hhmm(end_min),
                 "duration_min": int(it.get("duration_min") or 0),
                 "memo": it.get("note") or "",
+                "meal": it.get("meal"),
                 "transport": {**tr, "fare": fare},
                 "cost": total_cost,
                 "unit_price": unit,          # 单价（一人/一间）

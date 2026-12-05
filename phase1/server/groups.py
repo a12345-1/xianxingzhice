@@ -25,18 +25,24 @@ def _now():
     return datetime.now().isoformat(timespec="seconds")
 
 
-def new_code(n=6):
-    """6 位大写字母 + 数字，去掉容易看混的 0/O/1/I。"""
-    pool = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    for _ in range(50):
-        code = "".join(random.choice(pool) for _ in range(n))
+CODE_POOL = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def new_code(n=8):
+    """组码：字母 + 数字，大小写混合；去掉容易看混的 0/O/1/I/l/o。"""
+    n = n if n in (6, 8, 10) else 8
+    for _ in range(80):
+        code = "".join(random.choice(CODE_POOL) for _ in range(n))
+        # 至少各含一个字母和数字，避免全是字母不好念
+        if not any(c.isdigit() for c in code) or not any(c.isalpha() for c in code):
+            continue
         if not db.group_by_code(code):
             return code
     raise RuntimeError("生成组码失败")
 
 
-def create(title, city, days, budget, leader_name, device=None):
-    code = new_code()
+def create(title, city, days, budget, leader_name, device=None, code_len=8):
+    code = new_code(code_len)
     gid = db.group_create({
         "code": code, "title": title or (city + " 同行组"), "city": city,
         "days": int(days or 2), "budget": budget, "leader": leader_name or "组长",

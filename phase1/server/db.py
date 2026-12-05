@@ -426,7 +426,8 @@ def group_create(d):
 
 def group_by_code(code):
     with conn() as c:
-        return c.execute("SELECT * FROM travel_groups WHERE code=?", ((code or "").upper(),)).fetchone()
+        return c.execute("SELECT * FROM travel_groups WHERE code=? COLLATE NOCASE",
+                         ((code or "").strip(),)).fetchone()
 
 
 def group_members(gid):
@@ -454,5 +455,5 @@ def group_member_prefs(mid, prefs):
 
 def group_set_status(code, status, trip_code=None):
     with conn() as c:
-        c.execute("UPDATE travel_groups SET status=?, trip_code=? WHERE code=?",
-                  (status, trip_code, (code or "").upper()))
+        c.execute("UPDATE travel_groups SET status=?, trip_code=? WHERE code=? COLLATE NOCASE",
+                  (status, trip_code, (code or "").strip()))

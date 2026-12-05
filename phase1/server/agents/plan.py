@@ -645,33 +645,52 @@ def _nn_order(spots, hotel=None):
 
 
 # ---------------- 时段配额（产品规则，见 docs/时段配额规则.md） ----------------
+LUNCH_ANCHOR = (11 * 60 + 30, 13 * 60 + 30)   # 午餐锚点（有午餐时上午窗止 11:30）
+DINNER_ANCHOR = (17 * 60 + 30, 19 * 60 + 30)  # 晚餐锚点（有晚餐时晚间窗起 19:30）
 MORNING = (9 * 60, 12 * 60)                 # 上午：固定 1 个游览点
 AFTERNOON = (13 * 60 + 30, 17 * 60 + 30)    # 下午：0—2 个
 EVENING = (19 * 60, 21 * 60 + 30)           # 晚间：0—1 个
 SLOT_MORNING, SLOT_AFTERNOON, SLOT_EVENING = "morning", "afternoon", "evening"
 
 
-def _slot_of(minute):
-    if minute < MORNING[1]:
+def _to_min_hhmm(v):
+    try:
+        h, m = str(v).split(":")
+        return int(h) * 60 + int(m)
+    except (ValueError, AttributeError):
+        return 9 * 60
+
+
+def slot_of_item(it, has_lunch=False, has_dinner=False):
+    """按起止时间判断这条景点落在哪个窗；越窗返回 None（规则 R-QUOTA-00）。"""
+    start = _to_min_hhmm(it.get("start") or it.get("start_time"))
+    dur = int(it.get("duration_min") or it.get("duration_min") or 0)
+    end = start + dur
+    am_end = LUNCH_ANCHOR[0] if has_lunch else MORNING[1]
+    ev_start = DINNER_ANCHOR[1] if has_dinner else EVENING[0]
+
+    if MORNING[0] <= start and end <= am_end:
         return SLOT_MORNING
-    if minute < 18 * 60:
+    if AFTERNOON[0] <= start and end <= AFTERNOON[1]:
         return SLOT_AFTERNOON
-    return SLOT_EVENING
+    if ev_start <= start and end <= EVENING[1]:
+        return SLOT_EVENING
+    return None
 
 
 def quota_of(items):
-    """统计各时段的「游览类」数量（餐饮、住宿、交通都不计）。"""
-    out = {SLOT_MORNING: 0, SLOT_AFTERNOON: 0, SLOT_EVENING: 0}
+    """统计各时段「游览类」数量；餐饮/住宿/交通不计，越窗单独计数。"""
+    has_lunch = any(it.get("meal") == "lunch" for it in items)
+    has_dinner = any(it.get("meal") == "dinner" for it in items)
+    out = {SLOT_MORNING: 0, SLOT_AFTERNOON: 0, SLOT_EVENING: 0, "out": 0}
     for it in items:
         if it.get("type") not in ("attraction", "spot"):
             continue
-        hhmm = it.get("start") or it.get("start_time") or "09:00"
-        try:
-            h, m = str(hhmm).split(":")
-            minute = int(h) * 60 + int(m)
-        except (ValueError, AttributeError):
-            minute = 9 * 60
-        out[_slot_of(minute)] += 1
+        slot = slot_of_item(it, has_lunch, has_dinner)
+        if slot is None:
+            out["out"] += 1
+        else:
+            out[slot] += 1
     return out
 
 
@@ -724,8 +743,8 @@ def _schedule_day(spots, foods, hotel, day_index, days):
     if dinner:
         t = put(dinner, max(t, DINNER_AT), "dinner")
 
-    # 晚间：夜市优先排进来（它不是景点，不占名额）
-    t = max(t, EVENING[0])
+    # 晚间：有晚餐就 19:30 起，否则 19:00 起
+    t = max(t, DINNER_ANCHOR[1] if dinner else EVENING[0])
     if night:
         t = put(night, t, "night")
 

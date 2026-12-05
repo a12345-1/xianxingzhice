@@ -207,6 +207,7 @@ class GroupIn(BaseModel):
     budget: int | None = None
     leader_name: str = "组长"
     device: str | None = None
+    code_len: int = 8          # 组码长度：6 / 8 / 10
 
 
 class JoinIn(BaseModel):
@@ -230,7 +231,7 @@ def create_group(body: GroupIn):
                                          "message": "先说去哪，才能建组",
                                          "field": "city", "retryable": False})
     return groups.create(body.title, body.city, body.days, body.budget,
-                         body.leader_name, body.device)
+                         body.leader_name, body.device, body.code_len)
 
 
 @app.get("/api/groups/{code}")

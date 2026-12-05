@@ -94,6 +94,13 @@ function createForm() {
           <input id="g-budget" type="number" min="0" step="100" placeholder="预算，留空=不限" style="flex:1" />
         </div>
       </div>
+      <div class="g-row"><label>组码长度</label>
+        <div class="g-prefs" id="g-codelen">
+          <button class="chip" data-len="6">6 位（好念）</button>
+          <button class="chip on" data-len="8">8 位（推荐）</button>
+          <button class="chip" data-len="10">10 位（更难猜）</button>
+        </div>
+      </div>
       <button class="btn block" id="g-create">创建并生成组码</button>
       <p class="g-note" style="margin-top:8px">建好后把组码或二维码发给同伴，他们填完偏好你就能确认生成。</p>
     </div>`;
@@ -103,7 +110,7 @@ function joinForm(code) {
   return `
     <div class="card">
       <div class="g-row"><label>组码</label>
-        <input id="g-code-in" value="${esc(code || "")}" placeholder="6 位组码，比如 VBM4DY" style="text-transform:uppercase" />
+        <input id="g-code-in" value="${esc(code || "")}" placeholder="组码，比如 yr9PWhhy" style="text-transform:uppercase" />
       </div>
       <div class="g-row"><label>你的名字</label>
         <input id="g-name2" value="${esc(MY.name)}" placeholder="比如 小马" />
@@ -153,6 +160,12 @@ function bindPrefChips() {
       };
     });
   });
+  document.querySelectorAll("#g-codelen [data-len]").forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll("#g-codelen [data-len]").forEach((x) => x.classList.remove("on"));
+      b.classList.add("on");
+    };
+  });
   document.querySelectorAll("#g-cities [data-city]").forEach((b) => {
     b.onclick = () => {
       document.querySelectorAll("#g-cities [data-city]").forEach((x) => x.classList.remove("on"));
@@ -187,6 +200,7 @@ async function doCreate() {
       days: Number($("g-days").value) || 2,
       budget: $("g-budget").value ? Number($("g-budget").value) : null,
       leader_name: name, device: MY.device,
+      code_len: Number(document.querySelector("#g-codelen [data-len].on")?.dataset.len) || 8,
     });
     STATE.group = g;
     STATE.code = g.code;
@@ -197,7 +211,7 @@ async function doCreate() {
 }
 
 async function doJoin() {
-  const code = ($("g-code-in").value || "").trim().toUpperCase();
+  const code = ($("g-code-in").value || "").trim();
   if (!code) return toast("先填组码");
   const name = $("g-name2").value.trim() || "同行者";
   MY.name = name;
@@ -227,7 +241,7 @@ function renderGroup() {
       </div>
       <p class="g-note">预算 ${g.budget ? "¥" + g.budget : "不限"}（全组共用） · 组长 ${esc(g.leader)}</p>
 
-      <div class="g-code">${g.code}</div>
+      <div class="g-code" style="font-size:${g.code.length > 8 ? 24 : 30}px">${g.code}</div>
       <div class="g-qr">
         <img src="/api/groups/${g.code}/qr.png" alt="组码二维码" />
         <p class="g-note">${mobile
@@ -287,7 +301,7 @@ async function doSubmit() {
 /* 启动 */
 (function boot() {
   const code = param("code");
-  if (code) { loadGroup(code.toUpperCase()); }
+  if (code) { loadGroup(code.trim()); }
   else { renderTabs(); }
 })();
 
