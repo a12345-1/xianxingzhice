@@ -118,8 +118,15 @@ def _quota_of_day(day_items):
     except Exception:
         return None
     m, a, e = q[SLOT_MORNING], q[SLOT_AFTERNOON], q[SLOT_EVENING]
+    total = m + a + e
+    ok = m == 1 and 1 <= (a + e) <= 2 and q.get("out", 0) == 0
+    note = None
+    if total < 2:
+        note = "这天景点不足（%d 个），按现有数据安排" % total
+    elif total > 3 or q.get("out", 0):
+        note = "这天景点偏多或越窗，可手动调整"
     return {"morning": m, "afternoon": a, "evening": e,
-            "ok": m == 1 and 1 <= (a + e) <= 2}
+            "out": q.get("out", 0), "ok": ok, "note": note}
 
 
 def _walk_level(items):

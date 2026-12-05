@@ -117,7 +117,9 @@ function quotaText(d) {
   const q = d.quota;
   if (!q) return "";
   const later = q.afternoon + q.evening;
-  return `${q.ok ? "" : "⚠ "}上午 ${q.morning} · 下午晚间 ${later}`;
+  const warn = q.ok ? "" : "⚠ ";
+  const note = q.note ? ` · ${q.note}` : "";
+  return `${warn}上午 ${q.morning} · 下午晚间 ${later}${note}`;
 }
 
 function renderItems() {

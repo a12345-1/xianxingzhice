@@ -488,6 +488,54 @@ def _plan_guarded(need: dict, pois: list, days: int):
                      "theme": (p["spots"][0]["area"] if p["spots"] else "市区"),
                      "items": items})
 
+    # ---- 回炉重排：配额不合格就重排当天，最多 2 轮，再兜底 ----
+    for _round in range(2):
+        changed = False
+        for p, day in zip(picked, plan):
+            q = quota_of(day["items"])
+            morning = q[SLOT_MORNING]
+            later = q[SLOT_AFTERNOON] + q[SLOT_EVENING]
+            if morning == 1 and 1 <= later <= 2 and q.get("out", 0) == 0:
+                continue
+
+            # 超量：按评分砍到 3 个
+            if len(p["spots"]) > 3:
+                p["spots"].sort(key=lambda x: -(x.get("rating") or 0))
+                for drop in p["spots"][3:]:
+                    fixes.append("第 %d 天景点超过 3 个，回炉砍掉「%s」"
+                                 % (p["day"], drop["name"]))
+                p["spots"] = p["spots"][:3]
+                changed = True
+
+            # 不足 2 个：从候选池按综合分补
+            if len(p["spots"]) < 2:
+                pool = [x for x in cand if x["type"] == "attraction" and x["id"] not in used]
+                pool.sort(key=lambda x: _score(x, need), reverse=True)
+                while len(p["spots"]) < 2 and pool:
+                    add = pool.pop(0)
+                    p["spots"].append(add)
+                    used.add(add["id"])
+                    fixes.append("第 %d 天景点不足，回炉补了「%s」" % (p["day"], add["name"]))
+                    changed = True
+
+            if changed:
+                day["items"] = _schedule_day(p["spots"], p["foods"], p["hotel"],
+                                             p["day"], days)
+                day["theme"] = p["spots"][0]["area"] if p["spots"] else "市区"
+        if not changed:
+            break
+
+    # 兜底：还是不合格就如实标注，不硬凑
+    for day in plan:
+        q = quota_of(day["items"])
+        morning = q[SLOT_MORNING]
+        later = q[SLOT_AFTERNOON] + q[SLOT_EVENING]
+        if morning != 1 or not (1 <= later <= 2):
+            total = morning + later
+            day["quota_note"] = ("这天景点不足（%d 个），已按现有数据安排" % total
+                                 if total < 2 else "这天景点偏多（%d 个），可手动调整" % total)
+
+
     plan, extra = _fix_food_clash(plan)
     fixes.extend(extra)
 
@@ -718,15 +766,29 @@ def _schedule_day(spots, foods, hotel, day_index, days):
     if night:
         pool.remove(night)
 
-    def put(poi, at, meal=None):
+    def put(poi, at, meal=None, end_limit=None):
         start = min(max(int(at), earliest(poi)), 21 * 60 + 30)
-        items.append(_entry(poi, start, meal))
-        return start + int(poi["stay_min"] or 60) + BUFFER_MIN
+        stay = int(poi["stay_min"] or 60)
+        if end_limit:
+            room = int(end_limit) - start
+            if room < 30:
+                return None              # 窗口塞不下，交给调用方处理
+            stay = min(stay, room)       # 压缩时长，保证不越窗
+        entry = _entry(poi, start, meal)
+        entry["duration_min"] = stay
+        items.append(entry)
+        return start + stay + BUFFER_MIN
 
-    # 上午：固定 1 个
+    # 上午：固定 1 个（有午餐就 11:30 前结束）
+    am_end = LUNCH_ANCHOR[0] if lunch else MORNING[1]
     t = MORNING[0]
     if spots:
-        t = put(spots.pop(0), t)
+        # 优先挑上午开门的；都开得晚就按原顺序试
+        idx = next((i for i, x in enumerate(spots) if earliest(x) <= 10 * 60 + 30), 0)
+        nxt = put(spots[idx], t, end_limit=am_end)
+        if nxt is not None:
+            spots.pop(idx)
+            t = nxt
 
     # 午饭：接在上午景点之后
     if lunch:
@@ -736,7 +798,11 @@ def _schedule_day(spots, foods, hotel, day_index, days):
     t = max(t, AFTERNOON[0])
     left = 2
     while spots and left > 0 and t < AFTERNOON[1]:
-        t = put(spots.pop(0), t)
+        nxt = put(spots[0], t, end_limit=AFTERNOON[1])
+        if nxt is None:
+            break
+        spots.pop(0)
+        t = nxt
         left -= 1
 
     # 晚饭：接在下午之后
@@ -750,7 +816,11 @@ def _schedule_day(spots, foods, hotel, day_index, days):
 
     # 然后再放剩余景点（下午 + 晚间合计仍不超 2）
     while spots and left > 0 and t < EVENING[1]:
-        t = put(spots.pop(0), t)
+        nxt = put(spots[0], t, end_limit=EVENING[1])
+        if nxt is None:
+            break
+        spots.pop(0)
+        t = nxt
         left -= 1
 
     # 住宿
