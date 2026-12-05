@@ -606,7 +606,9 @@ def apply_patch(tid, item_id, action, patch):
     if action == "insert":
         # 真插入：在指定位置插一条，不能像老代码那样把当天整段重写
         new = patch.get("item") or {}
-        if (new.get("type") or "") == "attraction" or patch.get("poi_id"):
+        _poi = db.poi_by_id(patch.get("poi_id")) if patch.get("poi_id") else None
+        _kind = (new.get("type") or (_poi["type"] if _poi else "")) or ""
+        if _kind == "attraction":
             from .agents.plan import quota_of, SLOT_AFTERNOON, SLOT_EVENING
             rows_t = [dict(x, start=x["start_time"])
                       for x in db.items_get(tid) if x["day_index"] == it["day_index"]]
