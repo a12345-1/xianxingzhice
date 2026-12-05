@@ -31,7 +31,10 @@ def main():
         for i, exist in enumerate(bucket):
             if not n or not exist:
                 continue
-            if n in exist or exist in n:
+            # 只有“几乎同名”才算重复：长度差 ≤ 2 且互为包含
+            if not n or not exist:
+                continue
+            if (n in exist or exist in n) and abs(len(n) - len(exist)) <= 2:
                 dup = i
                 break
         if dup is None:
