@@ -12,14 +12,15 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Request
+from fastapi import Response, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import db, service, errors
+from . import db, service, errors, groups
 from . import amap
 from . import llm
 from .config import WEB_DIR, use_mock
@@ -198,6 +199,95 @@ def patch_item(trip_id: str, item_id: str, body: PatchIn):
     return data
 
 
+# ---------------------------------------------------------------- 同行组
+class GroupIn(BaseModel):
+    title: str = ""
+    city: str = ""
+    days: int = 2
+    budget: int | None = None
+    leader_name: str = "组长"
+    device: str | None = None
+
+
+class JoinIn(BaseModel):
+    name: str = ""
+    device: str | None = None
+    prefs: dict | None = None
+
+
+class PrefsIn(BaseModel):
+    prefs: dict | None = None
+
+
+class SubmitIn(BaseModel):
+    device: str | None = None
+
+
+@app.post("/api/groups")
+def create_group(body: GroupIn):
+    if not body.city:
+        raise HTTPException(400, detail={"code": "INVALID_INPUT",
+                                         "message": "先说去哪，才能建组",
+                                         "field": "city", "retryable": False})
+    return groups.create(body.title, body.city, body.days, body.budget,
+                         body.leader_name, body.device)
+
+
+@app.get("/api/groups/{code}")
+def get_group(code: str, device: str = None):
+    data = groups.detail(code, device)
+    if not data:
+        raise HTTPException(404, detail={"code": "NOT_FOUND", "message": "这个组不存在，检查一下组码"})
+    return data
+
+
+@app.post("/api/groups/{code}/join")
+def join_group(code: str, body: JoinIn):
+    r = groups.join(code, body.name, body.device, body.prefs)
+    if r is None:
+        raise HTTPException(404, detail={"code": "NOT_FOUND", "message": "这个组不存在，检查一下组码"})
+    if isinstance(r, dict) and r.get("error"):
+        raise HTTPException(400, detail={"code": "QUOTA_FULL", "message": r["error"]})
+    return r
+
+
+@app.patch("/api/groups/{code}/members/{member_id}")
+def patch_member(code: str, member_id: int, body: PrefsIn):
+    r = groups.update_prefs(code, member_id, body.prefs)
+    if r is None:
+        raise HTTPException(404, detail={"code": "NOT_FOUND", "message": "这个组不存在"})
+    return r
+
+
+@app.get("/api/groups/{code}/qr.png")
+def group_qr(code: str, request: Request):
+    png = groups.qr_png(code, str(request.base_url))
+    if not png:
+        raise HTTPException(500, detail={"code": "SERVER_ERROR", "message": "二维码这会儿生成不了"})
+    return Response(content=png, media_type="image/png",
+                    headers={"Cache-Control": "public, max-age=300"})
+
+
+@app.post("/api/groups/{code}/submit")
+def submit_group(code: str, body: SubmitIn):
+    """组长确认：把所有人的偏好合成一份，直接生成行程。"""
+    r = groups.submit(code, body.device)
+    if r is None:
+        raise HTTPException(404, detail={"code": "NOT_FOUND", "message": "这个组不存在"})
+    if r.get("error"):
+        return {"ok": False, "message": r["error"], "trip_code": r.get("trip_code")}
+
+    info, merged = r["group"], r["merged"]
+    need_text = "%s 多人同行 %d 人" % (info["city"], merged["members"])
+    data, timings = service.generate(
+        need_text, int(info["days"] or 2), info["budget"],
+        city=info["city"], people=merged["members"], start_date=None,
+    )
+    groups.mark_submitted(code, data["trip_id"])
+    data["meta"]["group"] = {"code": code, "merged": merged}
+    return {"ok": True, "trip_id": data["trip_id"], "merged": merged, "data": data}
+
+
 # ---------------------------------------------------------------- 保存
 @app.post("/api/trips/{trip_id}/save")
 def save_trip(trip_id: str):
@@ -368,6 +458,11 @@ app.mount("/js", StaticFiles(directory=str(WEB_DIR / "js")), name="js")
 @app.get("/")
 def index():
     return FileResponse(str(WEB_DIR / "index.html"))
+
+
+@app.get("/group.html")
+def group_page():
+    return FileResponse(str(WEB_DIR / "group.html"))
 
 
 @app.get("/handbook.html")

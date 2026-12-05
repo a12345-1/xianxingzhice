@@ -33,6 +33,15 @@ CREATE TABLE IF NOT EXISTS items (
   poi_id INTEGER, area TEXT, tags TEXT, note TEXT,
   source TEXT DEFAULT 'knowledge_base', meal TEXT
 );
+CREATE TABLE IF NOT EXISTS travel_groups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT UNIQUE, title TEXT, city TEXT, days INTEGER, budget REAL,
+  leader TEXT, leader_device TEXT, status TEXT DEFAULT 'draft', trip_code TEXT, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS group_members (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  group_id INTEGER, name TEXT, device TEXT, prefs TEXT, joined_at TEXT
+);
 CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY, value TEXT
 );
@@ -68,6 +77,10 @@ def _migrate():
                           ("need_booking", "INTEGER DEFAULT 0")):
             if name not in cols:
                 c.execute(f"ALTER TABLE poi ADD COLUMN {name} {ddl}")
+
+        gcols = {r["name"] for r in c.execute("PRAGMA table_info(travel_groups)").fetchall()}
+        if gcols and "leader_device" not in gcols:
+            c.execute("ALTER TABLE travel_groups ADD COLUMN leader_device TEXT")
 
         tcols = {r["name"] for r in c.execute("PRAGMA table_info(trips)").fetchall()}
         for name, ddl in (("code", "TEXT"), ("raw_text", "TEXT"),
@@ -400,3 +413,46 @@ def members_get(tid):
         rows = c.execute("SELECT name,prefs FROM members WHERE trip_id=?", (tid,)).fetchall()
         return [{"name": r["name"], "prefs": json.loads(r["prefs"])} for r in rows]
 
+# ---------------------------------------------------------------- 同行组
+def group_create(d):
+    with conn() as c:
+        cur = c.execute(
+            "INSERT INTO travel_groups(code,title,city,days,budget,leader,leader_device,status,created_at)"
+            " VALUES(?,?,?,?,?,?,?,?,?)",
+            (d["code"], d["title"], d["city"], d["days"], d["budget"],
+             d["leader"], d.get("leader_device"), d.get("status", "draft"), d["created_at"]))
+        return cur.lastrowid
+
+
+def group_by_code(code):
+    with conn() as c:
+        return c.execute("SELECT * FROM travel_groups WHERE code=?", ((code or "").upper(),)).fetchone()
+
+
+def group_members(gid):
+    with conn() as c:
+        return c.execute("SELECT * FROM group_members WHERE group_id=? ORDER BY id", (gid,)).fetchall()
+
+
+def group_member_add(gid, name, device, prefs):
+    import json as _json
+    from datetime import datetime as _dt
+    with conn() as c:
+        cur = c.execute(
+            "INSERT INTO group_members(group_id,name,device,prefs,joined_at) VALUES(?,?,?,?,?)",
+            (gid, name, device, _json.dumps(prefs or {}, ensure_ascii=False),
+             _dt.now().isoformat(timespec="seconds")))
+        return cur.lastrowid
+
+
+def group_member_prefs(mid, prefs):
+    import json as _json
+    with conn() as c:
+        c.execute("UPDATE group_members SET prefs=? WHERE id=?",
+                  (_json.dumps(prefs or {}, ensure_ascii=False), mid))
+
+
+def group_set_status(code, status, trip_code=None):
+    with conn() as c:
+        c.execute("UPDATE travel_groups SET status=?, trip_code=? WHERE code=?",
+                  (status, trip_code, (code or "").upper()))

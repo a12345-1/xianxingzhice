@@ -31,6 +31,13 @@ const API = {
   health: () => request("/api/health"),
   tripMap: (tripId) => request(`/api/trips/${tripId}/map`),
   mapConfig: () => request("/api/map/config"),
+  createGroup: (body) => request("/api/groups", { method: "POST", body: JSON.stringify(body) }),
+  getGroup: (code, device) =>
+    request(`/api/groups/${encodeURIComponent(code)}${device ? "?device=" + encodeURIComponent(device) : ""}`),
+  joinGroup: (code, body) => request(`/api/groups/${encodeURIComponent(code)}/join`,
+    { method: "POST", body: JSON.stringify(body) }),
+  submitGroup: (code, device) => request(`/api/groups/${encodeURIComponent(code)}/submit`,
+    { method: "POST", body: JSON.stringify({ device }) }),
   tripRoute: (tripId, day) =>
     request(`/api/trips/${tripId}/route${day ? "?day=" + day : ""}`),
   generate: (raw_text, day_count, budget_limit, city, force, daysFromUi, startDate, people, origin) =>
