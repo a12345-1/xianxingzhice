@@ -8,3 +8,7 @@ data/app.db
 phase1/data/
 **/__pycache__/
 
+
+# pip 装包时产生的临时目录
+pip-*/
+*.whl
