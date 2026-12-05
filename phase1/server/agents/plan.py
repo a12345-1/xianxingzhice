@@ -27,6 +27,29 @@ SYSTEM = """你是短途行程规划师。基于候选地点生成 {days} 天行
 "start":"09:30","duration_min":90,"cost":0}}]}}]}}"""
 
 
+HOTEL_TIERS = [
+    (("青旅", "青年旅舍", "床位"), 80),
+    (("民宿", "客栈", "公寓"), 220),
+    (("快捷", "连锁", "如家", "汉庭", "7天", "锦江"), 180),
+    (("精品", "设计师", "轻住", "精选"), 320),
+    (("大酒店", "国际", "希尔顿", "万豪", "洲际", "凯悦", "喜来登"), 620),
+]
+
+
+def estimate_hotel_price(poi):
+    """没有报价时按名字判断档次给个估价（标 estimated）。"""
+    price = float(poi.get("price") or 0)
+    if price > 0:
+        return price, False
+    name = poi.get("name") or ""
+    for words, value in HOTEL_TIERS:
+        if any(w in name for w in words):
+            return float(value), True
+    rating = float(poi.get("rating") or 4.5)
+    base = 200 if rating < 4.6 else 280 if rating < 4.8 else 360
+    return float(base), True
+
+
 def _fill_missing_hotels(picked, days, fixes):
     """3 天 2 晚就该有两晚住宿：缺的晚上沿用同一家酒店，并注明天数。"""
     last = None
@@ -825,9 +848,11 @@ def _schedule_day(spots, foods, hotel, day_index, days):
 
     # 住宿
     if hotel and day_index < days:
+        price, est = estimate_hotel_price(hotel)
         items.append({
             "type": "hotel", "name": hotel["name"], "start": _fmt(max(t, HOTEL_T)),
-            "duration_min": 0, "cost": hotel["price"], "poi_id": hotel["id"],
+            "duration_min": 0, "cost": price, "poi_id": hotel["id"],
+            "note": "住宿（价格为估算）" if est else "住宿",
             "area": hotel["area"], "tags": hotel["tags"], "note": "住宿",
         })
     return items
