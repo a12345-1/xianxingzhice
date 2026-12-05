@@ -624,11 +624,45 @@ def _nn_order(spots, hotel=None):
     return out
 
 
+# ---------------- 时段配额（产品规则，见 docs/时段配额规则.md） ----------------
+MORNING = (9 * 60, 12 * 60)                 # 上午：固定 1 个游览点
+AFTERNOON = (13 * 60 + 30, 17 * 60 + 30)    # 下午：0—2 个
+EVENING = (19 * 60, 21 * 60 + 30)           # 晚间：0—1 个
+SLOT_MORNING, SLOT_AFTERNOON, SLOT_EVENING = "morning", "afternoon", "evening"
+
+
+def _slot_of(minute):
+    if minute < MORNING[1]:
+        return SLOT_MORNING
+    if minute < 18 * 60:
+        return SLOT_AFTERNOON
+    return SLOT_EVENING
+
+
+def quota_of(items):
+    """统计各时段的「游览类」数量（餐饮、住宿、交通都不计）。"""
+    out = {SLOT_MORNING: 0, SLOT_AFTERNOON: 0, SLOT_EVENING: 0}
+    for it in items:
+        if it.get("type") not in ("attraction", "spot"):
+            continue
+        hhmm = it.get("start") or it.get("start_time") or "09:00"
+        try:
+            h, m = str(hhmm).split(":")
+            minute = int(h) * 60 + int(m)
+        except (ValueError, AttributeError):
+            minute = 9 * 60
+        out[_slot_of(minute)] += 1
+    return out
+
+
 def _schedule_day(spots, foods, hotel, day_index, days):
-    """按时间窗排一天：上午景点 → 午饭 → 下午景点 → 晚饭 → 住宿。"""
-    spots = _nn_order(spots, hotel)
-    items, t = [], DAY_START
-    rest = list(spots)
+    """按时段配额排一天。
+
+    上午 1 个 → 午饭 → 下午 0—2 个 → 晚饭 → 晚间 0—1 个 → 住宿。
+    下午和晚间合计不超过 2 个；餐饮单独插入，不占景点名额。
+    """
+    spots = _nn_order(spots, hotel)[:3]
+    items = []
     pool = list(foods)
     lunch = _pick_meal(pool, LUNCH_AT, 13 * 60 + 30)
     if lunch:
@@ -637,33 +671,36 @@ def _schedule_day(spots, foods, hotel, day_index, days):
     if dinner:
         pool.remove(dinner)
 
-    def place(poi):
-        nonlocal t
-        t = min(max(t, earliest(poi)), 21 * 60 + 30)
-        items.append(_entry(poi, t))
-        t += int(poi["stay_min"] or 60) + BUFFER_MIN
+    def put(poi, at, meal=None):
+        start = min(max(int(at), earliest(poi)), 21 * 60 + 30)
+        items.append(_entry(poi, start, meal))
+        return start + int(poi["stay_min"] or 60) + BUFFER_MIN
 
-    # 上午：最多逛到 11:15
-    while rest and t < 11 * 60 + 15:
-        place(rest.pop(0))
+    # 上午：固定 1 个
+    t = MORNING[0]
+    if spots:
+        t = put(spots.pop(0), t)
 
-    # 午饭
+    # 午饭：接在上午景点之后
     if lunch:
-        t = max(t, LUNCH_AT, earliest(lunch))
-        t = min(t, 13 * 60 + 30)
-        items.append(_entry(lunch, t, "lunch"))
-        t = t + int(lunch["stay_min"] or 60) + BUFFER_MIN
+        t = put(lunch, max(t, LUNCH_AT), "lunch")
 
-    # 下午：最多逛到 17:15
-    while rest and t < 17 * 60 + 15:
-        place(rest.pop(0))
+    # 下午：最多 2 个
+    t = max(t, AFTERNOON[0])
+    left = 2
+    while spots and left > 0 and t < AFTERNOON[1]:
+        t = put(spots.pop(0), t)
+        left -= 1
 
-    # 晚饭
+    # 晚饭：接在下午之后
     if dinner:
-        t = max(t, DINNER_AT, earliest(dinner))
-        t = min(t, 19 * 60 + 30)
-        items.append(_entry(dinner, t, "dinner"))
-        t = t + int(dinner["stay_min"] or 60) + BUFFER_MIN
+        t = put(dinner, max(t, DINNER_AT), "dinner")
+
+    # 晚间：剩下的景点放 19:00 后（下午 + 晚间合计仍不超 2）
+    t = max(t, EVENING[0])
+    while spots and left > 0 and t < EVENING[1]:
+        t = put(spots.pop(0), t)
+        left -= 1
 
     # 住宿
     if hotel and day_index < days:

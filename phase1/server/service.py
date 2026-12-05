@@ -395,6 +395,14 @@ def spec_payload(tid, with_note=False):
     trip["plan_info"] = db.trip_get_plan_info(tid)
 
     conflicts = validate_agent.validate(items, trip, need)
+    # 时段配额校验（上午 1 个、下午+晚间 1—2 个），顺手拼进冲突列表
+    try:
+        for d0 in _group_days(items):
+            for w in validate_agent.check_quota(d0["items"]):
+                conflicts.append({"day_index": d0["day_index"], "item_id": None,
+                                  "reason": w["reason"], "code": w.get("code", "QUOTA")})
+    except Exception:
+        pass
     tips = tips_agent.make_tips(trip, items)
     if with_note:
         note = tips_agent.polish(trip.get("city"), [
@@ -573,6 +581,14 @@ def apply_patch(tid, item_id, action, patch):
 
     if action == "move_day":
         target_day = int(patch.get("day_index") or 0)
+        if it["type"] == "attraction":
+            from .agents.plan import quota_of, SLOT_AFTERNOON, SLOT_EVENING
+            rows_t = [dict(x, start=x["start_time"])
+                      for x in db.items_get(tid) if x["day_index"] == target_day]
+            q = quota_of(rows_t)
+            if q[SLOT_AFTERNOON] + q[SLOT_EVENING] >= 2:
+                return {"ok": False, "code": "QUOTA_FULL",
+                        "message": "D%d 下午到晚上已经满了，可先替换现有景点" % target_day}
         trip = db.trip_get(tid)
         if not trip or not (1 <= target_day <= int(trip.get("days") or 1)):
             return False
@@ -590,6 +606,14 @@ def apply_patch(tid, item_id, action, patch):
     if action == "insert":
         # 真插入：在指定位置插一条，不能像老代码那样把当天整段重写
         new = patch.get("item") or {}
+        if (new.get("type") or "") == "attraction" or patch.get("poi_id"):
+            from .agents.plan import quota_of, SLOT_AFTERNOON, SLOT_EVENING
+            rows_t = [dict(x, start=x["start_time"])
+                      for x in db.items_get(tid) if x["day_index"] == it["day_index"]]
+            q = quota_of(rows_t)
+            if q[SLOT_AFTERNOON] + q[SLOT_EVENING] >= 2 and (patch.get("seq") or 99) != 1:
+                return {"ok": False, "code": "QUOTA_FULL",
+                        "message": "这天下午到晚上已经满了，可先替换现有景点"}
         poi = db.poi_by_id(patch.get("poi_id")) if patch.get("poi_id") else None
         if poi:
             name = poi["name"]

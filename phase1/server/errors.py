@@ -25,6 +25,7 @@ SPECS = {
     "NO_RESULT": (404, "没搜到合适的地点，换个词试试", False, None),
     "DUPLICATE_OR_MISSING": (400, "这个地点已经有了，或者数据不在了", False, None),
     "DUPLICATE_ITEM": (400, "这个地点在这天已经安排过了", False, None),
+    "QUOTA_FULL": (400, "该时段景点已满，可替换现有景点", False, None),
     "SERVER_ERROR": (500, "服务出了点问题，再试一次", True, None),
 }
 

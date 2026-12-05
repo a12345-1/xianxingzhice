@@ -187,6 +187,9 @@ def patch_item(trip_id: str, item_id: str, body: PatchIn):
     if not ok:
         raise HTTPException(404, detail={"status": "error", "code": "NOT_FOUND",
                                          "message": "这条安排已经不在了"})
+    if isinstance(ok, dict) and ok.get("ok") is False and ok.get("code"):
+        raise HTTPException(400, detail={"code": ok["code"], "message": ok.get("message")})
+
     data = service.spec_payload(tid)
     data["item"] = service.spec_item(tid, item_id)
     data["moved"] = ok.get("moved", True) if isinstance(ok, dict) else True

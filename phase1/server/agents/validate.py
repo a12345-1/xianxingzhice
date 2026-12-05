@@ -123,3 +123,30 @@ def validate(items, trip=None, need=None) -> list:
 
     out.sort(key=lambda x: {"high": 0, "medium": 1, "low": 2}.get(x["level"], 3))
     return out
+
+
+def check_quota(items):
+    """时段配额校验：上午固定 1 个游览点，下午 + 晚间合计 1—2 个。
+
+    餐饮、住宿、交通都不计入景点数。
+    """
+    from .plan import quota_of, SLOT_MORNING, SLOT_AFTERNOON, SLOT_EVENING
+
+    q = quota_of(items)
+    out = []
+    morning = q[SLOT_MORNING]
+    later = q[SLOT_AFTERNOON] + q[SLOT_EVENING]
+
+    if morning != 1:
+        out.append({
+            "code": "QUOTA",
+            "reason": "上午安排了 %d 个景点，规则是固定 1 个" % morning,
+            "level": "warn",
+        })
+    if not (1 <= later <= 2):
+        out.append({
+            "code": "QUOTA",
+            "reason": "下午加晚间安排了 %d 个景点，规则是 1—2 个" % later,
+            "level": "warn",
+        })
+    return out

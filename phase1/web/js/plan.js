@@ -108,8 +108,16 @@ function renderDayHead() {
   document.getElementById("dayHead").innerHTML = `
     <span class="big">${esc(d.weekday || "")}</span>
     <span class="m">${wtext}</span>
+    <span class="m">${quotaText(d)}</span>
     <span class="m">今日 ${yuan(d.day_cost)}</span>
     <span class="m">体力${WALK_LABEL[d.walk_level] || "—"}</span>`;
+}
+
+function quotaText(d) {
+  const q = d.quota;
+  if (!q) return "";
+  const later = q.afternoon + q.evening;
+  return `${q.ok ? "" : "⚠ "}上午 ${q.morning} · 下午晚间 ${later}`;
 }
 
 function renderItems() {

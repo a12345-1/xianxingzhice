@@ -109,6 +109,19 @@ def _closed_days(item):
     return []
 
 
+def _quota_of_day(day_items):
+    """当天时段配额：上午固定 1 个，下午 + 晚间 1—2 个（餐饮不计）。"""
+    from .agents.plan import quota_of, SLOT_MORNING, SLOT_AFTERNOON, SLOT_EVENING
+
+    try:
+        q = quota_of(day_items)
+    except Exception:
+        return None
+    m, a, e = q[SLOT_MORNING], q[SLOT_AFTERNOON], q[SLOT_EVENING]
+    return {"morning": m, "afternoon": a, "evening": e,
+            "ok": m == 1 and 1 <= (a + e) <= 2}
+
+
 def _walk_level(items):
     minutes = sum(int(i.get("duration_min") or 0) for i in items if i["type"] == "attraction")
     if minutes < 180:
@@ -244,6 +257,7 @@ def build(trip, need, items, conflicts, tips=None, agents=None, elapsed_ms=None)
             "walk_level": _walk_level(lst),
             "day_cost": day_cost,
             "items": day_items,
+            "quota": _quota_of_day(day_items),
             # 空白天要说清是“没排到”还是“数据不够”，不要只说一句“还空着”
             "empty_reason": None if day_items else (
                 f"这天没有可安排的地点了 —— {trip.get('data_note') or '该城市收录的数据已用完'}，"
