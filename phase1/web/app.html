@@ -1,0 +1,536 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>闲行智策 · 一句话排好一趟旅行</title>
+  <!-- 站酷小薇体（ZCOOL XiaoWei）与思源宋体（Noto Serif SC）均为 SIL OFL 1.1 开源免费商用字体 -->
+  <link rel="preconnect" href="https://fonts.loli.net" crossorigin />
+  <link rel="stylesheet" href="https://fonts.loli.net/css2?family=ZCOOL+XiaoWei&family=Noto+Serif+SC:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body class="agent-page">
+  <!-- 全宽贴边毛玻璃吸顶导航栏（Logo 在左，折叠按钮在 Logo 右侧，永不聚拢） -->
+  <header class="agent-header">
+    <div class="agent-header-left">
+      <div class="brand-mark" aria-label="闲行智策">
+        <span class="brand-dot" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+        </span>
+        <span data-i18n="brand">闲行智策</span>
+      </div>
+      <button type="button" class="sidebar-toggle-btn" id="sidebar-toggle" aria-label="展开或收起侧边栏" aria-expanded="true" title="展开/收起侧边栏">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="3"/>
+          <line x1="9" y1="3" x2="9" y2="21"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="agent-header-right">
+      <span id="ai-badge" class="ai-status-dot" aria-live="polite" title="引擎连接状态">检测中…</span>
+      <a class="header-saved-link" href="/saved.html" data-i18n="myTrips">我的行程</a>
+    </div>
+  </header>
+
+  <!-- 手机端侧边栏抽屉遮罩 -->
+  <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+  <!-- AI Agent 双栏工作台 -->
+  <div class="agent-shell" id="agent-shell">
+    <!-- 可收起左侧边栏（PC 端 260px，手机端抽屉呼出） -->
+    <aside class="agent-sidebar" id="agent-sidebar" aria-label="行程历史与新建">
+      <div class="sidebar-top">
+        <button type="button" class="btn-new-trip" id="btn-new-trip" title="新建行程规划" aria-label="新建行程规划">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span class="sidebar-label" data-i18n="newTrip">新建行程规划</span>
+        </button>
+        <button type="button" class="sidebar-close-mobile" id="sidebar-close-mobile" aria-label="关闭侧边栏">×</button>
+      </div>
+
+      <div class="sidebar-section-title" data-i18n="recentTitle">最近行程</div>
+      <div id="recent" class="sidebar-recent" aria-label="最近行程列表"></div>
+
+      <div class="sidebar-foot">
+        <div class="sidebar-settings-wrap" id="sidebar-settings-wrap">
+          <div class="settings-quick-menu" id="settings-quick-menu" role="menu" aria-label="设置与导航">
+            <button type="button" class="settings-qm-item" id="menu-open-settings" role="menuitem">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+              <span>功能设置</span>
+            </button>
+            <a class="settings-qm-item" href="/saved.html" role="menuitem">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              <span data-i18n="allTrips">查看全部已保存行程</span>
+            </a>
+            <a class="settings-qm-item" href="/" role="menuitem">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+              <span>返回首页</span>
+            </a>
+          </div>
+          <button type="button" class="sidebar-settings-btn" id="btn-settings" title="设置" aria-label="设置" aria-haspopup="menu" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+            <span class="sidebar-label" data-i18n="settings">设置</span>
+            <svg class="settings-caret" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右侧主画布：居中聚焦指令舱 + 灵感卡片 -->
+    <main class="agent-canvas">
+      <div class="agent-stage form-col">
+        <section class="agent-hero">
+          <h1 class="hero-art-title" id="ws-hero-title" data-i18n="heroTitle">一句话，排好<span class="hero-accent">一趟旅行</span></h1>
+          <p class="hero-sub" id="ws-hero-sub" data-i18n="heroSub">说清想去哪、几天、花多少，剩下的交给它。</p>
+        </section>
+
+        <!-- 模式 1：单人出行工作区 -->
+        <div id="mode-solo-pane" class="ws-mode-pane">
+        <!-- 纯白雕塑感悬浮指令舱（Command Box） -->
+        <section class="command-box" aria-label="行程指令舱">
+          <div class="command-input-wrap">
+            <textarea id="text" rows="1" placeholder="告诉我你想去哪儿、玩几天、预算多少或有什么偏好…"></textarea>
+            <div class="echo" id="echo" aria-live="polite"></div>
+          </div>
+
+          <!-- 指令舱底栏：左侧精简核心胶囊 + 右侧深墨主发送按钮 -->
+          <div class="command-toolbar">
+            <div class="command-pills" id="pill-bar" role="toolbar" aria-label="行程参数微调">
+              <button type="button" class="param-pill" id="pill-city" data-pill="city" aria-haspopup="dialog" aria-expanded="false">
+                <span class="pill-ico" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                </span>
+                <span class="pill-k" data-i18n="pillCity">目的地</span>
+                <span class="pill-v" id="val-city">选择</span>
+              </button>
+
+              <button type="button" class="param-pill" id="pill-trip" data-pill="trip" aria-haspopup="dialog" aria-expanded="false">
+                <span class="pill-ico" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                </span>
+                <span class="pill-k" data-i18n="pillTrip">出发/天数</span>
+                <span class="pill-v" id="val-trip">待定</span>
+              </button>
+
+              <button type="button" class="param-pill" id="pill-budget" data-pill="budget" aria-haspopup="dialog" aria-expanded="false">
+                <span class="pill-ico" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                </span>
+                <span class="pill-k" data-i18n="pillBudget">预算</span>
+                <span class="pill-v" id="val-budget">不限</span>
+              </button>
+
+              <button type="button" class="btn-smart-inline" id="btn-smart" title="智能识别这段描述并自动回填参数">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></svg>
+                <span data-i18n="smartParse">自动解析</span>
+              </button>
+            </div>
+
+            <button type="button" class="btn-send-cmd" id="gen" aria-label="生成我的行程">
+              <span data-i18n="genBtn">生成行程</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+            </button>
+          </div>
+        </section>
+
+        <div class="err" id="err" role="alert"></div>
+        <div id="ask"></div>
+
+        <!-- 动态 Bento 展示区：有广告 = 左大图(58%) + 右3条纵排灵感(42%)；无广告 = 3卡横排弹性手风琴画廊（带 FLIP 丝滑形变动画） -->
+        <div class="bento-showcase" id="bento-showcase">
+          <!-- 左侧宽幅大海报广告位（大图 + 名称，点击看详情介绍） -->
+          <aside class="ad-poster" id="home-ad-slot" data-ad-slot="home-banner" aria-label="合作推荐">
+            <div class="ad-poster-card" id="ad-banner-link" role="button" tabindex="0" aria-haspopup="dialog">
+              <div class="ad-media" id="ad-media">
+                <img id="ad-banner-img" alt="合作推荐大图" style="display:none" />
+                <div class="ad-placeholder-art" id="ad-placeholder-art" aria-hidden="true">
+                  <svg viewBox="0 0 760 360" preserveAspectRatio="xMidYMid slice" fill="none">
+                    <defs>
+                      <linearGradient id="adSky" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#DCECF5"/>
+                        <stop offset="50%" stop-color="#E6F4F1"/>
+                        <stop offset="100%" stop-color="#F4ECE2"/>
+                      </linearGradient>
+                    </defs>
+                    <rect width="760" height="360" fill="url(#adSky)"/>
+                    <circle cx="585" cy="96" r="46" fill="#FFFDF8" opacity="0.88"/>
+                    <path d="M0 228 Q160 142 330 200 T760 176 L760 360 L0 360 Z" fill="#8BB7C4" opacity="0.34"/>
+                    <path d="M0 266 Q230 194 450 246 T760 222 L760 360 L0 360 Z" fill="#5D929E" opacity="0.36"/>
+                    <path d="M0 302 Q190 264 420 296 T760 280 L760 360 L0 360 Z" fill="#3A6E7A" opacity="0.28"/>
+                  </svg>
+                  <span class="ad-size-hint">大图广告位 · 建议 900 × 440 px</span>
+                </div>
+                <div class="ad-scrim" id="ad-scrim"></div>
+              </div>
+
+              <span class="ad-tag-corner" id="ad-tag" data-i18n="adTag">推广</span>
+
+              <div class="ad-poster-caption" id="ad-overlay">
+                <span class="ad-title" id="ad-title" data-i18n="adTitle">合作推广位 · 大图与名称</span>
+                <span class="ad-arrow" aria-hidden="true">↗</span>
+              </div>
+            </div>
+            <button type="button" class="ad-close" id="ad-close" aria-label="关闭推荐" title="关闭推荐">×</button>
+          </aside>
+
+          <!-- 3 张原创风景灵感卡片（有广告时纵向堆叠，无广告时 FLIP 丝滑舒展为横排弹性手风琴画廊） -->
+          <section class="gallery-prompts" id="examples" aria-label="快捷灵感示例">
+            <button type="button" class="g-card" data-fill="周末两天，别太赶，想找个安静的古镇">
+              <div class="g-cover" aria-hidden="true">
+                <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" fill="none">
+                  <defs>
+                    <linearGradient id="skyTown" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#D7ECE8"/>
+                      <stop offset="55%" stop-color="#EEF6F2"/>
+                      <stop offset="100%" stop-color="#C8DDD8"/>
+                    </linearGradient>
+                  </defs>
+                  <rect width="320" height="200" fill="url(#skyTown)"/>
+                  <circle cx="246" cy="48" r="24" fill="#FFFDF7" opacity="0.85"/>
+                  <path d="M0 112 Q70 74 150 98 T320 88 L320 200 L0 200 Z" fill="#9EBDB7" opacity="0.55"/>
+                  <path d="M0 132 Q110 100 210 120 T320 112 L320 200 L0 200 Z" fill="#6D948E" opacity="0.62"/>
+                  <path d="M52 130 L74 114 L96 130 V148 H52 Z" fill="#3D5A58"/>
+                  <path d="M46 131 L74 110 L102 131" stroke="#2B4240" stroke-width="3" stroke-linecap="round"/>
+                  <path d="M0 148 H320 V200 H0 Z" fill="#82A8A3" opacity="0.5"/>
+                  <path d="M150 154 Q205 136 258 154" stroke="#2F4A48" stroke-width="5" stroke-linecap="round" fill="none"/>
+                </svg>
+              </div>
+              <span class="g-pill" data-i18n="ex1Tag">2天 · 慢游</span>
+              <div class="g-caption">
+                <span class="g-title" data-i18n="ex1Title">周末两天，带娃，别太累</span>
+                <span class="g-sub" data-i18n="ex1Desc">安静古镇 · 舒缓不赶路</span>
+              </div>
+              <span class="g-go" aria-hidden="true">↗</span>
+            </button>
+
+            <button type="button" class="g-card" data-fill="五天四晚，成都，吃货路线，预算 2000">
+              <div class="g-cover" aria-hidden="true">
+                <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" fill="none">
+                  <defs>
+                    <linearGradient id="skyChengdu" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#FBE7C6"/>
+                      <stop offset="55%" stop-color="#F7C59F"/>
+                      <stop offset="100%" stop-color="#E59876"/>
+                    </linearGradient>
+                  </defs>
+                  <rect width="320" height="200" fill="url(#skyChengdu)"/>
+                  <circle cx="82" cy="56" r="28" fill="#FFF7E8" opacity="0.82"/>
+                  <path d="M0 124 Q95 92 188 116 T320 104 L320 200 L0 200 Z" fill="#C97A5C" opacity="0.45"/>
+                  <path d="M0 144 Q120 116 235 138 T320 128 L320 200 L0 200 Z" fill="#9E523B" opacity="0.55"/>
+                  <path d="M236 160 L236 32 M254 160 L254 54 M272 160 L272 22" stroke="#4E6E58" stroke-width="4" stroke-linecap="round" opacity="0.72"/>
+                  <ellipse cx="222" cy="64" rx="14" ry="4" transform="rotate(-24 222 64)" fill="#4E6E58" opacity="0.72"/>
+                  <circle cx="154" cy="92" r="10" fill="#D9483B" opacity="0.88"/>
+                  <circle cx="182" cy="100" r="8" fill="#E05A47" opacity="0.82"/>
+                </svg>
+              </div>
+              <span class="g-pill" data-i18n="ex2Tag">5天 · ¥2000</span>
+              <div class="g-caption">
+                <span class="g-title" data-i18n="ex2Title">五天四晚，成都，吃货路线</span>
+                <span class="g-sub" data-i18n="ex2Desc">巷弄烟火 · 地道川味打卡</span>
+              </div>
+              <span class="g-go" aria-hidden="true">↗</span>
+            </button>
+
+            <button type="button" class="g-card" data-fill="十一去杭州，情侣，预算 5000，不想太挤">
+              <div class="g-cover" aria-hidden="true">
+                <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" fill="none">
+                  <defs>
+                    <linearGradient id="skyLake" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#D9E8FA"/>
+                      <stop offset="52%" stop-color="#EBF1FD"/>
+                      <stop offset="100%" stop-color="#C9D8F2"/>
+                    </linearGradient>
+                  </defs>
+                  <rect width="320" height="200" fill="url(#skyLake)"/>
+                  <circle cx="226" cy="54" r="22" fill="#FFFFFF" opacity="0.85"/>
+                  <path d="M0 116 Q88 76 176 102 T320 92 L320 200 L0 200 Z" fill="#8EAAD4" opacity="0.52"/>
+                  <path d="M0 132 Q120 104 225 124 T320 118 L320 200 L0 200 Z" fill="#5D7EAD" opacity="0.58"/>
+                  <path d="M214 116 L220 82 L226 116 Z" fill="#3A557D" opacity="0.85"/>
+                  <path d="M0 144 H320 V200 H0 Z" fill="#7092C2" opacity="0.45"/>
+                </svg>
+              </div>
+              <span class="g-pill" data-i18n="ex3Tag">情侣 · ¥5000</span>
+              <div class="g-caption">
+                <span class="g-title" data-i18n="ex3Title">十一，情侣，预算 5000</span>
+                <span class="g-sub" data-i18n="ex3Desc">杭州湖山 · 错峰浪漫不拥挤</span>
+              </div>
+              <span class="g-go" aria-hidden="true">↗</span>
+            </button>
+          </section>
+        </div>
+
+        <!-- 关闭广告后的低调恢复入口（方便随时重现动画 / 再次查看推荐） -->
+        <div class="ad-restore-row" id="ad-restore-row">
+          <button type="button" class="ad-restore-btn" id="ad-restore-btn" data-i18n="adRestore">展开合作推荐</button>
+        </div>
+        </div><!-- /mode-solo-pane -->
+
+        <!-- 模式 2：多人同游协作工作区（建组生成组码/二维码 · 扫码加入填偏好 · 组长一键折中生成） -->
+        <div id="mode-group-pane" class="ws-mode-pane" style="display:none">
+          <div id="group-stage" class="group-stage"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 合作广告详情介绍弹窗 -->
+  <div class="modal-backdrop" id="ad-detail-modal" role="dialog" aria-modal="true" aria-labelledby="ad-modal-title">
+    <div class="ad-modal-card">
+      <button type="button" class="ad-modal-close" id="ad-modal-close" aria-label="关闭介绍">×</button>
+
+      <div class="ad-modal-cover" id="ad-modal-cover">
+        <img id="ad-modal-img" alt="合作专题封面" style="display:none" />
+        <div class="ad-modal-placeholder" id="ad-modal-placeholder">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          <span>广告封面图片预留区</span>
+        </div>
+      </div>
+
+      <div class="ad-modal-body">
+        <div class="ad-modal-meta">
+          <span class="ad-tag" id="ad-modal-tag">推广</span>
+          <span class="ad-modal-sponsor" id="ad-modal-sponsor"></span>
+        </div>
+        <h3 class="ad-modal-title" id="ad-modal-title"></h3>
+        <div class="ad-modal-intro" id="ad-modal-intro"></div>
+        <ul class="ad-modal-highlights" id="ad-modal-highlights"></ul>
+
+        <div class="ad-modal-actions">
+          <button type="button" class="btn-outline-sm" id="ad-modal-dismiss">关闭</button>
+          <button type="button" class="btn-outline-sm" id="ad-modal-fill" style="display:none">一键按此灵感规划</button>
+          <a class="btn-send-cmd" id="ad-modal-ext" href="#" target="_blank" rel="noopener noreferrer" style="display:none;text-decoration:none">前往了解 ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设置弹窗（左右分栏架构：左栏导航选项 + 右栏详情内容） -->
+  <div class="modal-backdrop" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="settings-window">
+      <button type="button" class="settings-win-close" id="settings-close" aria-label="关闭设置">×</button>
+
+      <!-- 左侧选项导航栏 -->
+      <aside class="settings-nav" aria-label="设置分类">
+        <div class="settings-search-wrap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="settings-search" placeholder="搜索设置" autocomplete="off" />
+        </div>
+
+        <div class="settings-nav-group" data-i18n="settingsTitle">设置</div>
+        <nav class="settings-nav-list" id="settings-nav-list" role="tablist">
+          <button type="button" class="settings-nav-item on" role="tab" aria-selected="true" data-stab="general">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            <span data-i18n="tabGeneral">通用</span>
+          </button>
+
+          <button type="button" class="settings-nav-item" role="tab" aria-selected="false" data-stab="appearance">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+            <span data-i18n="tabAppearance">外观</span>
+          </button>
+
+          <button type="button" class="settings-nav-item" role="tab" aria-selected="false" data-stab="docs">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <span data-i18n="docsTitle">使用文档</span>
+          </button>
+        </nav>
+
+        <div class="settings-nav-foot">
+          <span class="settings-brand-avatar" aria-hidden="true">闲</span>
+          <div class="settings-brand-meta">
+            <strong data-i18n="brand">闲行智策</strong>
+            <span>AI Travel Agent</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 右侧内容区域 -->
+      <section class="settings-content">
+        <h2 id="settings-title" class="sr-only">设置</h2>
+
+        <!-- 面板 1：通用 -->
+        <div class="settings-pane on" data-spane="general">
+          <div class="spane-head">
+            <h3 data-i18n="tabGeneral">通用</h3>
+            <p data-i18n="generalSub">配置界面语言、快捷交互与本地记忆偏好。</p>
+          </div>
+
+          <div class="spane-group-label" data-i18n="langSection">语言与地区</div>
+          <div class="spane-card">
+            <div class="spane-row">
+              <div>
+                <div class="spane-row-title" data-i18n="langLabel">界面语言</div>
+                <div class="spane-row-desc" data-i18n="langDesc">切换工作台显示的语言文字</div>
+              </div>
+              <div class="seg-control" id="lang-seg" role="group" aria-label="语言切换">
+                <button type="button" data-lang="zh" class="on">中文</button>
+                <button type="button" data-lang="en">English</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="spane-group-label" data-i18n="workspaceSection">工作台交互</div>
+          <div class="spane-card">
+            <div class="spane-row">
+              <div>
+                <div class="spane-row-title" data-i18n="shortcutLabel">发送行程指令</div>
+                <div class="spane-row-desc" data-i18n="shortcutDesc">在输入框内使用组合键快速生成行程</div>
+              </div>
+              <span class="kbd-badge">Ctrl + Enter</span>
+            </div>
+            <div class="spane-row">
+              <div>
+                <div class="spane-row-title" data-i18n="clearPrefLabel">本地偏好记忆</div>
+                <div class="spane-row-desc" data-i18n="clearPrefDesc">清除浏览器保存的上次目的地、天数与预算记录</div>
+              </div>
+              <button type="button" class="btn-outline-sm" id="btn-clear-pref" data-i18n="clearPrefBtn">清除记录</button>
+            </div>
+            <div class="spane-row">
+              <div>
+                <div class="spane-row-title">官网首页</div>
+                <div class="spane-row-desc">返回闲行智策一级介绍页，查看项目说明与模式入口</div>
+              </div>
+              <a class="btn-outline-sm" href="/" style="text-decoration:none;display:inline-flex;align-items:center">返回首页 ↗</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- 面板 2：外观 -->
+        <div class="settings-pane" data-spane="appearance">
+          <div class="spane-head">
+            <h3 data-i18n="tabAppearance">外观</h3>
+            <p data-i18n="themeDesc">选择浅色、深色或跟随系统外观模式。</p>
+          </div>
+
+          <div class="spane-group-label" data-i18n="themeLabel">主题风格</div>
+          <div class="theme-cards" id="theme-seg" role="group" aria-label="主题切换">
+            <button type="button" class="theme-card" data-theme-opt="light">
+              <span class="theme-card-ico" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+              </span>
+              <strong data-i18n="themeLight">浅色模式</strong>
+              <span data-i18n="themeLightDesc">温润瓷白纸感，适合白天明亮环境。</span>
+            </button>
+
+            <button type="button" class="theme-card" data-theme-opt="dark">
+              <span class="theme-card-ico" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+              </span>
+              <strong data-i18n="themeDark">深色模式</strong>
+              <span data-i18n="themeDarkDesc">深邃低噪暗色，夜间规划更舒适。</span>
+            </button>
+
+            <button type="button" class="theme-card" data-theme-opt="system">
+              <span class="theme-card-ico" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              </span>
+              <strong data-i18n="themeSystem">跟随系统</strong>
+              <span data-i18n="themeSystemDesc">自动同步操作系统的明暗外观。</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 面板 3：使用文档（内容预留为空白占位） -->
+        <div class="settings-pane" data-spane="docs">
+          <div class="spane-head">
+            <h3 data-i18n="docsTitle">使用文档</h3>
+            <p data-i18n="docsSub">查阅功能说明、指令技巧与常见问题。</p>
+          </div>
+
+          <div class="docs-empty-stage" id="settings-docs-body">
+            <div class="docs-empty-ico" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            </div>
+            <p data-i18n="docsPlaceholder">使用文档内容待补充</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 精致紧凑型 Popover 选择器（统一向下优雅展开，手机端底部 Sheet） -->
+  <div class="popover-backdrop" id="popover-backdrop"></div>
+  <div class="pill-popover" id="pill-popover" role="dialog" aria-modal="false" aria-labelledby="popover-title">
+    <div class="popover-grabber" aria-hidden="true"></div>
+    <div class="popover-head">
+      <span class="popover-title" id="popover-title">选择参数</span>
+      <button type="button" class="popover-done" id="popover-done" data-i18n="done">完成</button>
+    </div>
+
+    <!-- 面板 1：目的地 -->
+    <div class="popover-panel" data-panel="city">
+      <div class="chips pop-chips" id="city-chips"></div>
+    </div>
+
+    <!-- 面板 2：出发 / 日期 / 天数 / 人数（高密度双列横向编排，紧凑克制） -->
+    <div class="popover-panel" data-panel="trip">
+      <div class="trip-pop-grid">
+        <div class="pop-field">
+          <label class="pop-label" for="origin-select">出发地</label>
+          <input id="origin-select" list="city-list" placeholder="选填，如长沙" autocomplete="off" />
+          <datalist id="city-list"></datalist>
+        </div>
+        <div class="pop-field">
+          <label class="pop-label" for="start-date">出发日期</label>
+          <input id="start-date" type="date" />
+        </div>
+      </div>
+
+      <div class="trip-pop-grid" style="margin-top:12px">
+        <div class="pop-field">
+          <span class="pop-label">游玩天数</span>
+          <div class="mini-stepper">
+            <button type="button" id="minus" aria-label="减少天数">−</button>
+            <span class="val" id="days">—</span>
+            <button type="button" id="plus" aria-label="增加天数">+</button>
+          </div>
+        </div>
+        <div class="pop-field">
+          <span class="pop-label">同行人数</span>
+          <div class="mini-stepper">
+            <button type="button" id="people-minus" aria-label="减少人数">−</button>
+            <span class="val" id="people">—</span>
+            <button type="button" id="people-plus" aria-label="增加人数">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pop-quick-row">
+        <div class="pop-quick-group" data-quick-days>
+          <button type="button" class="pop-tag" data-qd="2">2天</button>
+          <button type="button" class="pop-tag" data-qd="3">3天</button>
+          <button type="button" class="pop-tag" data-qd="5">5天</button>
+        </div>
+        <span class="pop-quick-sep" aria-hidden="true"></span>
+        <div class="pop-quick-group" data-quick-people>
+          <button type="button" class="pop-tag" data-qp="1">1人</button>
+          <button type="button" class="pop-tag" data-qp="2">2人</button>
+          <button type="button" class="pop-tag" data-qp="4">4人</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 面板 3：预算 -->
+    <div class="popover-panel" data-panel="budget">
+      <div class="budget-input-group">
+        <span class="yen">¥</span>
+        <input id="budget" type="number" min="0" step="100" inputmode="numeric" placeholder="输入预算上限" />
+        <button type="button" class="pop-tag" id="no-limit">不限</button>
+      </div>
+      <div class="pop-quick-row" data-quick-budget>
+        <button type="button" class="pop-tag" data-qb="1500">¥1500</button>
+        <button type="button" class="pop-tag" data-qb="3000">¥3000</button>
+        <button type="button" class="pop-tag" data-qb="5000">¥5000</button>
+        <button type="button" class="pop-tag" data-qb="8000">¥8000</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/index.js"></script>
+  <script src="/js/workspace-group.js"></script>
+</body>
+</html>

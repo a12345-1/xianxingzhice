@@ -3,7 +3,7 @@ const TYPE_LABEL = { spot: "景点", food: "餐饮", hotel: "住宿", transport:
 const MODE_LABEL = { walk: "步行", bus: "公交", taxi: "打车", train: "地铁" };
 const WALK_LABEL = { light: "轻松", medium: "适中", heavy: "偏累" };
 const LEVEL_CLASS = { info: "low", warn: "medium" };
-const CAT_COLOR = { ticket: "#4472c4", transport: "#2aa198", food: "#ed7d31", hotel: "#9e6cff" };
+const CAT_COLOR = { ticket: "#007AFF", transport: "#32ADE6", food: "#FF9500", hotel: "#AF52DE" };
 
 function yuan(n) {
   if (n === null || n === undefined) return "—";
@@ -77,7 +77,7 @@ function renderAdjustments(el, list) {
   if (!el) return;
   if (!list || !list.length) { el.innerHTML = ""; return; }
   el.innerHTML = `
-    <div class="card" style="background:#fff8e6;border-left:3px solid #e0a020">
+    <div class="card ask-card">
       <h2 style="margin-bottom:6px">已自动调整</h2>
       ${list.map((a) => `<p class="hint">· ${esc(a.message)}</p>`).join("")}
     </div>`;
@@ -144,7 +144,7 @@ function renderTips(el, tips) {
   el.innerHTML = `
     <div class="card">
       <h2>出行贴士</h2>
-      ${tips.note ? `<p style="background:#eef5ff;padding:10px;border-radius:8px;margin:0 0 10px">${esc(tips.note)}</p>` : ""}
+      ${tips.note ? `<p class="plan-note-card" style="margin:0 0 12px">${esc(tips.note)}</p>` : ""}
       <div style="margin-bottom:8px">${packing}</div>
       ${wt}${notes}
       <p class="hint">来源：${esc(tips.source || "—")}${tips.note_source === "model" ? " · 提示语由模型生成" : ""}</p>

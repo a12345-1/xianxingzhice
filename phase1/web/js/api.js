@@ -105,3 +105,24 @@ function esc(s) {
 function orDash(v) {
   return (v === null || v === undefined || v === "") ? "—" : v;
 }
+
+/* ---------- 全局主题管理（浅色 / 深色 / 跟随系统） ---------- */
+const XXZC_THEME_KEY = "xianxing_theme_v1";
+function getThemeMode() {
+  try { return localStorage.getItem(XXZC_THEME_KEY) || "light"; } catch (e) { return "light"; }
+}
+function applyTheme(mode) {
+  const m = mode || getThemeMode();
+  try { localStorage.setItem(XXZC_THEME_KEY, m); } catch (e) {}
+  let resolved = m;
+  if (m === "system") {
+    resolved = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  }
+  document.documentElement.dataset.theme = resolved;
+}
+applyTheme(getThemeMode());
+if (window.matchMedia) {
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (getThemeMode() === "system") applyTheme("system");
+  });
+}

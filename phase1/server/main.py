@@ -461,6 +461,11 @@ def index():
     return FileResponse(str(WEB_DIR / "index.html"))
 
 
+@app.get("/app.html")
+def app_page():
+    return FileResponse(str(WEB_DIR / "app.html"))
+
+
 @app.get("/group.html")
 def group_page():
     return FileResponse(str(WEB_DIR / "group.html"))

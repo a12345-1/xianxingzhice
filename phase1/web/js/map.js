@@ -1,8 +1,8 @@
 /* 高德 JS 地图：可缩放拖动、点标记看详情、切天自动飞到当天路线
    没有 JS Key 时自动回退到静态图（plan.js 负责兜底） */
 (function () {
-  const COLOR = { attraction: "#2E7D32", food: "#F29D00", hotel: "#7B61FF", transport: "#2B4A8B" };
-  const LABEL = { spot: "游玩", food: "用餐", hotel: "住宿", transport: "交通" };
+  const COLOR = { attraction: "#34C759", spot: "#34C759", food: "#FF9500", hotel: "#AF52DE", transport: "#007AFF" };
+  const LABEL = { spot: "游玩", attraction: "游玩", food: "用餐", hotel: "住宿", transport: "交通" };
 
   let map = null;
   let markers = [];
@@ -45,13 +45,13 @@
     const path = list.map((p) => [p.lng, p.lat]);
 
     list.forEach((p, i) => {
-      const color = COLOR[p.type] || "#2E7D32";
+      const color = COLOR[p.type] || "#007AFF";
       const marker = new window.AMap.Marker({
         position: [p.lng, p.lat],
-        offset: new window.AMap.Pixel(-13, -13),
-        content: `<div style="background:${color};color:#fff;width:26px;height:26px;border-radius:50%;
-                   display:flex;align-items:center;justify-content:center;font-size:12px;
-                   box-shadow:0 2px 6px rgba(0,0,0,.25);border:2px solid #fff">${i + 1}</div>`,
+        offset: new window.AMap.Pixel(-14, -14),
+        content: `<div style="background:${color};color:#fff;width:28px;height:28px;border-radius:50%;
+                   display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;
+                   box-shadow:0 3px 10px rgba(0,0,0,.22);border:2.5px solid #fff">${i + 1}</div>`,
       });
       marker.on("click", () => {
         if (info) info.close();
@@ -75,9 +75,11 @@
         if (!seg.path || seg.path.length < 2) return;
         const pl = new window.AMap.Polyline({
           path: seg.path,
-          strokeColor: seg.mode === "walk" ? "#7A8CA3" : "#2B4A8B",
-          strokeWeight: seg.mode === "walk" ? 3 : 4,
-          strokeOpacity: 0.8,
+          strokeColor: seg.mode === "walk" ? "#5AC8FA" : "#007AFF",
+          strokeWeight: seg.mode === "walk" ? 3.5 : 5,
+          strokeOpacity: 0.88,
+          lineJoin: "round",
+          lineCap: "round",
           showDir: true,
         });
         lines.push(pl);
@@ -86,9 +88,11 @@
     } else if (path.length > 1) {
       const pl = new window.AMap.Polyline({
         path,
-        strokeColor: "#2B4A8B",
-        strokeWeight: 4,
-        strokeOpacity: 0.75,
+        strokeColor: "#007AFF",
+        strokeWeight: 5,
+        strokeOpacity: 0.85,
+        lineJoin: "round",
+        lineCap: "round",
         showDir: true,
       });
       lines.push(pl);

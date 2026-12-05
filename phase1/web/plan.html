@@ -6,50 +6,69 @@
   <title>行程 · 闲行智策</title>
   <link rel="stylesheet" href="/css/app.css" />
 </head>
-<body>
-<div class="shell">
-  <header class="topbar">
-    <a class="back" href="/" id="back">‹ 返回</a>
-    <div class="title" id="title">行程</div>
-    <div class="meta" id="meta"></div>
-    <div class="spacer"></div>
-    <span class="badge" id="dirty" style="display:none">编辑中</span>
-    <button class="btn sm" id="save">保存</button>
+<body class="plan-page">
+  <!-- Liquid Glass 毛玻璃顶栏 -->
+  <header class="plan-topbar">
+    <div class="plan-topbar-inner">
+      <a class="back" href="/app.html" id="back">‹ 工作台</a>
+      <div class="plan-topbar-title">
+        <div class="title" id="title">行程</div>
+        <div class="meta" id="meta"></div>
+      </div>
+      <div class="spacer"></div>
+      <nav class="plan-topbar-links" id="top-links" aria-label="行程工具">
+        <a class="btn sm ghost" id="link-budget" href="#">预算</a>
+        <a class="btn sm ghost" id="link-tips" href="#">贴士</a>
+        <a class="btn sm ghost" id="link-handbook" href="#" target="_blank">导出手册</a>
+      </nav>
+      <span class="badge" id="dirty" style="display:none">编辑中</span>
+      <button type="button" class="btn sm" id="save">保存</button>
+    </div>
   </header>
 
-  <div class="summary-bar" id="summary"></div>
-  <div id="plan-note"></div>
-  <div id="map-card"></div>
+  <!-- 双端工作台：PC 左栏时间轴 + 右栏实时地图；移动端全屏地图 + 底部可拖拽 Bottom Sheet -->
+  <div class="plan-workbench">
+    <!-- 实时地图路线层（PC 右栏 / 移动端全屏底层） -->
+    <section class="plan-map-pane" aria-label="行程路线地图">
+      <div class="map-stage" id="map-card"></div>
+    </section>
 
-  <div class="plan-layout">
-    <aside class="day-list" id="dayList"></aside>
+    <!-- 可编辑时间轴抽屉（PC 左栏独立滚动 / 移动端 iOS Bottom Sheet） -->
+    <section class="plan-sheet" id="plan-sheet" aria-label="行程时间轴">
+      <div class="sheet-handle" id="sheet-handle" role="button" tabindex="0" aria-label="拖动或轻点调整行程抽屉高度">
+        <span class="sheet-grabber" aria-hidden="true"></span>
+        <span class="sheet-handle-hint" id="sheet-hint">拖动或轻点展开行程</span>
+      </div>
 
-    <main>
-      <div class="day-tabs" id="dayTabs"></div>
-      <div class="day-head" id="dayHead"></div>
-      <div id="items"></div>
-    </main>
-
-    <aside class="side" id="side"></aside>
+      <div class="plan-sheet-scroll" id="plan-sheet-scroll">
+        <div class="summary-bar" id="summary"></div>
+        <aside class="day-list" id="dayList"></aside>
+        <div class="day-tabs" id="dayTabs" role="tablist" aria-label="按天切换"></div>
+        <div class="day-head" id="dayHead"></div>
+        <div id="plan-note"></div>
+        <main id="items"></main>
+        <aside class="side-budget-card" id="side"></aside>
+      </div>
+    </section>
   </div>
-</div>
 
-<div class="bar-bottom" id="bottom"></div>
+  <!-- 移动端底部毛玻璃悬浮工具条 -->
+  <div class="bar-bottom" id="bottom"></div>
 
-<div class="undo" id="undo"><span id="undo-text">已删除</span><button id="undo-btn">撤销</button></div>
+  <div class="undo" id="undo"><span id="undo-text">已删除</span><button type="button" id="undo-btn">撤销</button></div>
 
-<div class="drawer" id="drawer">
-  <div class="drawer-card">
-    <button class="drawer-close" id="drawer-close">×</button>
-    <div id="drawer-body"></div>
+  <!-- 替换/添加地点毛玻璃抽屉 -->
+  <div class="drawer" id="drawer">
+    <div class="drawer-card">
+      <button type="button" class="drawer-close" id="drawer-close" aria-label="关闭">×</button>
+      <div id="drawer-body"></div>
+    </div>
   </div>
-</div>
 
-<div class="toast" id="toast"></div>
-<script src="/js/api.js"></script>
-<script src="/js/render.js"></script>
-<script src="/js/map.js"></script>
-<script src="/js/plan.js"></script>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/render.js"></script>
+  <script src="/js/map.js"></script>
+  <script src="/js/plan.js"></script>
 </body>
 </html>
-

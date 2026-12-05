@@ -1,41 +1,19 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>同行组 · 闲行智策</title>
-<link rel="stylesheet" href="/css/app.css" />
-<style>
-  .g-wrap { max-width: 720px; margin: 0 auto; padding: 20px 16px 60px; }
-  .g-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
-  .g-tabs button { flex: 1; }
-  .g-code { font-size: 30px; letter-spacing: 6px; font-weight: 700; color: #1f3a6e; text-align: center; margin: 6px 0; }
-  .g-qr { text-align: center; margin: 10px 0; }
-  .g-qr img { width: 180px; height: 180px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
-  .g-members .m { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; }
-  .g-members .m b { font-weight: 600; }
-  .g-prefs { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
-  .g-prefs .chip.on { background: var(--brand); color: #fff; border-color: var(--brand); }
-  .g-row { margin: 10px 0; }
-  .g-row label { display: block; font-size: 13px; color: var(--sub); margin-bottom: 6px; }
-  .g-note { font-size: 12.5px; color: var(--sub); }
-</style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>多人同游 · 闲行智策</title>
+  <script>
+    (function () {
+      var p = new URLSearchParams(location.search);
+      var code = p.get("code");
+      var target = "/app.html?mode=group" + (code ? "&code=" + encodeURIComponent(code) : "");
+      location.replace(target);
+    })();
+  </script>
 </head>
-<body>
-<div class="g-wrap">
-  <a href="/" class="g-note">← 回首页</a>
-  <h1 style="font-size:22px;margin:10px 0 4px">同行组</h1>
-  <p class="g-note" id="g-sub">几个人一起出去玩，各自填偏好，组长统一确认</p>
-
-  <div id="g-main"></div>
-</div>
-<script>
-window.onerror = function (m, src, l) {
-  var e = document.getElementById('g-main');
-  if (e) e.innerHTML = '<pre style="color:#c00;font-size:12px">' + m + ' @' + src + ':' + l + '</pre>';
-};
-</script>
-<script src="/js/api.js"></script>
-<script src="/js/group.js"></script>
+<body style="font-family:system-ui,sans-serif;padding:40px;text-align:center;color:#52525B">
+  正在进入多人同游工作台… <a href="/app.html?mode=group">点击这里跳转</a>
 </body>
 </html>
