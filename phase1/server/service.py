@@ -465,6 +465,7 @@ DAY_START = 9 * 60
 BUFFER_MIN = 30
 LUNCH_MIN = 11 * 60 + 45
 DINNER_MIN = 17 * 60 + 30
+NIGHT_MIN = 19 * 60
 
 
 def _open_min(poi):
@@ -497,6 +498,9 @@ def _retime(tid, day, start_min=None):
                 t = min(max(t, LUNCH_MIN), 14 * 60)
             elif meal == "dinner":
                 t = min(max(t, DINNER_MIN), 20 * 60)
+            elif meal == "night":
+                # 夜市：只在晚间窗口
+                t = min(max(t, NIGHT_MIN), 21 * 60)
             else:
                 t = max(t, LUNCH_MIN if t < 13 * 60 else DINNER_MIN)
             # 夜市/大排档晚上才开门，别硬塞到午饭

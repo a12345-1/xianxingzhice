@@ -507,10 +507,30 @@ DINNER_AT = 18 * 60          # 晚饭
 AFTERNOON_AT = 13 * 60 + 15  # 午饭后第一站
 
 
-def _pick_meal(foods, at, latest):
-    """挑一个在目标时段确实营业的餐厅；都不营业就返回 None。"""
+NIGHT_WORDS = ("夜市", "大排档", "夜宵", "深夜食堂", "烧烤街", "排档")
+
+
+def is_night_food(poi):
+    """夜市 / 大排档 / 夜宵：只适合晚间，不能当午饭。"""
+    name = poi.get("name") or ""
+    if any(w in name for w in NIGHT_WORDS):
+        return True
+    hours = poi.get("open_hours") or ""
+    first = parse_hours(hours)
+    if first and first[0] >= 15 * 60:
+        return True
+    return False
+
+
+def _pick_meal(foods, at, latest, allow_night=True):
+    """挑一个在目标时段确实营业的餐厅；都不营业就返回 None。
+
+    allow_night=False 用于午饭：夜市大排档一律不参加。
+    """
     ok = []
     for f in foods:
+        if not allow_night and is_night_food(f):
+            continue
         e = earliest(f)
         if e <= latest and (open_at(f, at) or e <= at):
             ok.append(f)
@@ -664,12 +684,20 @@ def _schedule_day(spots, foods, hotel, day_index, days):
     spots = _nn_order(spots, hotel)[:3]
     items = []
     pool = list(foods)
-    lunch = _pick_meal(pool, LUNCH_AT, 13 * 60 + 30)
+    # 午饭：夜市/大排档不参加
+    lunch = _pick_meal(pool, LUNCH_AT, 13 * 60 + 30, allow_night=False)
     if lunch:
         pool.remove(lunch)
-    dinner = _pick_meal(pool, DINNER_AT, 19 * 60 + 30)
+
+    # 晚饭只选正经餐馆；夜市留给晚间窗口，不用它顶晚饭
+    dinner = _pick_meal([f for f in pool if not is_night_food(f)], DINNER_AT, 19 * 60 + 30)
     if dinner:
         pool.remove(dinner)
+
+    # 夜市单独排：只有晚间窗口（19:00—21:30），不占景点名额
+    night = _pick_meal([f for f in pool if is_night_food(f)], 19 * 60 + 30, 21 * 60 + 30)
+    if night:
+        pool.remove(night)
 
     def put(poi, at, meal=None):
         start = min(max(int(at), earliest(poi)), 21 * 60 + 30)
@@ -696,8 +724,12 @@ def _schedule_day(spots, foods, hotel, day_index, days):
     if dinner:
         t = put(dinner, max(t, DINNER_AT), "dinner")
 
-    # 晚间：剩下的景点放 19:00 后（下午 + 晚间合计仍不超 2）
+    # 晚间：夜市优先排进来（它不是景点，不占名额）
     t = max(t, EVENING[0])
+    if night:
+        t = put(night, t, "night")
+
+    # 然后再放剩余景点（下午 + 晚间合计仍不超 2）
     while spots and left > 0 and t < EVENING[1]:
         t = put(spots.pop(0), t)
         left -= 1
