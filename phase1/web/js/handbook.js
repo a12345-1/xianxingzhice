@@ -146,13 +146,17 @@ function dayMapSvg(day) {
   // 点位：当天起点 + 每段终点
   const stops = [];
   segs.forEach((s, i) => {
-    if (i === 0 && s.path && s.path.length) stops.push(s.path[0]);
-    if (s.path && s.path.length) stops.push(s.path[s.path.length - 1]);
+    if (i === 0 && s.path && s.path.length) stops.push({ p: s.path[0], n: s.from_seq });
+    if (s.path && s.path.length) stops.push({ p: s.path[s.path.length - 1], n: s.to_seq });
   });
-  const dots = stops.map((pt, i) => `
+  const dots = stops.map((stop, i) => {
+    const pt = stop.p;
+    const label = Number.isFinite(stop.n) ? stop.n : i + 1;
+    return `
     <circle cx="${px(pt[0]).toFixed(1)}" cy="${py(pt[1]).toFixed(1)}" r="11" fill="#2f6bd8" />
     <text x="${px(pt[0]).toFixed(1)}" y="${(py(pt[1]) + 4).toFixed(1)}" text-anchor="middle"
-          font-size="11" font-weight="700" fill="#fff">${i + 1}</text>`).join("");
+          font-size="11" font-weight="700" fill="#fff">${label}</text>`;
+  }).join("");
 
   return `
     <div class="daymap">

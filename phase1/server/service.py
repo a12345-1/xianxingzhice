@@ -1053,7 +1053,7 @@ def route_payload(tid, day=None):
         if not poi or not poi.get("lat"):
             continue
         pts.append({"day": it["day_index"], "name": it["name"], "type": it["type"],
-                    "lng": poi["lng"], "lat": poi["lat"]})
+                    "seq": it["seq"], "lng": poi["lng"], "lat": poi["lat"]})
 
     segments = []
     for i in range(len(pts) - 1):
@@ -1066,6 +1066,7 @@ def route_payload(tid, day=None):
         path = amap.direction(o, d, mode) or [[float(a["lng"]), float(a["lat"])],
                                               [float(b["lng"]), float(b["lat"])]]
         segments.append({"day": a["day"], "from": a["name"], "to": b["name"],
+                         "from_seq": a.get("seq"), "to_seq": b.get("seq"),
                          "mode": mode, "real": bool(path) and len(path) > 2, "path": path})
 
     return {"segments": segments, "reason": None if segments else "NO_COORDS",
