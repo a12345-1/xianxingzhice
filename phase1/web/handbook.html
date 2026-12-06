@@ -6,8 +6,14 @@
 <title>行程手册 · 闲行智策</title>
 <link rel="stylesheet" href="/css/app.css" />
 <style>
-  :root { --ink: #1d2433; --sub2: #6b7485; --line2: #e3e7ef; }
-  body { background: var(--bg); color: var(--text); }
+  :root { --ink: #0F172A; --sub2: #64748B; --line2: #E2E8F0; }
+  body {
+    background:
+      radial-gradient(ellipse 65% 50% at 22% 10%, rgba(14, 165, 233, 0.055) 0%, transparent 65%),
+      #F6F8FB;
+    color: var(--text);
+  }
+  html[data-theme="dark"] body { background: #111113; }
   .hb { max-width: 860px; margin: 0 auto; padding: 16px 16px 80px; }
   .hb-tools {
     position: sticky; top: 0; z-index: 5;

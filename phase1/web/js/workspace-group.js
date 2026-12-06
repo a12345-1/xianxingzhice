@@ -465,6 +465,12 @@
         btn.innerHTML = orig;
         return;
       }
+      try {
+        const key = "xianxing_trip_modes_v1";
+        const map = JSON.parse(localStorage.getItem(key) || "{}");
+        if (r.trip_id) map[r.trip_id] = "group";
+        localStorage.setItem(key, JSON.stringify(map));
+      } catch (e) { /* ignore */ }
       toast("同行行程生成成功！");
       location.href = `/plan.html?trip=${encodeURIComponent(r.trip_id)}`;
     } catch (e) {

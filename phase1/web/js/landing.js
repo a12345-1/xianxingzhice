@@ -6,6 +6,8 @@
 (function () {
   "use strict";
 
+  if (document.documentElement.classList.contains("is-docs-mode")) return;
+
   const $ = (id) => document.getElementById(id);
 
   /* ---------- 1. 顶栏滚动质感 & 全局主题切换 ---------- */

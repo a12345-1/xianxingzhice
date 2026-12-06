@@ -792,6 +792,7 @@ async function submit(force, dayOverride, answers) {
                                     state.daysTouched || !!answers, state.startDate, people,
                                     state.origin);
     localStorage.setItem("last_trip", trip.trip_id);
+    recordTripMode(trip.trip_id, "solo");
     savePref();
     location.href = `/plan.html?trip=${encodeURIComponent(trip.trip_id)}`;
   } catch (e) {
@@ -1030,13 +1031,48 @@ function highlightMissing(slots) {
   });
 }
 
-/* ---------- 左侧边栏“最近行程”列表（复用现有接口数据） ---------- */
+/* ---------- 前端记录单人 / 多人归属，让两个工作台各自展示各自的最近行程 ---------- */
+const XXZC_TRIP_MODES = "xianxing_trip_modes_v1";
+
+function readTripModes() {
+  try { return JSON.parse(localStorage.getItem(XXZC_TRIP_MODES) || "{}"); } catch (e) { return {}; }
+}
+
+function recordTripMode(tripId, mode) {
+  if (!tripId) return;
+  try {
+    const map = readTripModes();
+    map[tripId] = mode === "group" ? "group" : "solo";
+    localStorage.setItem(XXZC_TRIP_MODES, JSON.stringify(map));
+  } catch (e) { /* ignore */ }
+}
+
+function getCurrentWorkspaceMode() {
+  const sp = new URLSearchParams(location.search);
+  return (sp.get("mode") === "group" || !!sp.get("code")) ? "group" : "solo";
+}
+
+function detectTripMode(trip, modeMap) {
+  if (trip && trip.trip_id && modeMap[trip.trip_id]) return modeMap[trip.trip_id];
+  if (trip && (trip.title || "").includes("同行")) return "group";
+  return "solo";
+}
+
+/* ---------- 左侧边栏“最近行程”列表（单人/多人各自隔离展示） ---------- */
 async function loadRecent() {
   try {
-    const r = await API.list(12);
-    const rows = r.trips || [];
+    const wsMode = getCurrentWorkspaceMode();
+    const titleEl = document.querySelector(".sidebar-section-title");
+    if (titleEl) {
+      titleEl.textContent = wsMode === "group" ? "最近同行行程" : "最近单人行程";
+    }
+    const r = await API.list(30);
+    const modeMap = readTripModes();
+    const rows = (r.trips || []).filter((t) => detectTripMode(t, modeMap) === wsMode).slice(0, 12);
     if (!rows.length) {
-      $("recent").innerHTML = `<div class="sidebar-empty">还没有规划记录<br>在右侧说一句话即可开始</div>`;
+      $("recent").innerHTML = wsMode === "group"
+        ? `<div class="sidebar-empty">还没有多人同游记录<br>建组或加入同行组即可开始</div>`
+        : `<div class="sidebar-empty">还没有单人规划记录<br>在右侧说一句话即可开始</div>`;
       return;
     }
 
@@ -1310,7 +1346,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   loadCities();
   loadAiBadge();
-  loadPref();
+  // 未输入内容时保持空白胶囊（目的地 选择 / 出发天数 待定 / 预算 不限），不自动回填上次旧记忆
+  renderPeople();
+  renderDays();
+  paintCities();
+  syncPills();
 
   // 演示：/?demo=ask 直接走一遍"缺信息 → 反问"
   if (new URLSearchParams(location.search).get("demo") === "ask") {

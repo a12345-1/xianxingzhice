@@ -4,20 +4,32 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>出行贴士 · 闲行智策</title>
-  <link rel="stylesheet" href="/css/app.css" />
+  <link rel="preconnect" href="https://fonts.loli.net" crossorigin />
+  <link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@400;600&family=ZCOOL+XiaoWei&display=swap" />
+  <link rel="stylesheet" href="/css/app.css?v=4" />
 </head>
-<body>
-<div class="wrap">
-  <header class="top">
-    <a class="back" href="#" id="back">← 回行程</a>
-    <div style="flex:1"></div>
-    <div class="sub" id="title"></div>
+<body class="agent-page sub-tool-page">
+  <header class="agent-header saved-header">
+    <div class="agent-header-left">
+      <a class="saved-back-btn" href="#" id="back">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+        <span>返回行程</span>
+      </a>
+      <span class="saved-header-sep" aria-hidden="true"></span>
+      <h1 class="saved-header-title">出行贴士</h1>
+    </div>
+    <div class="agent-header-right">
+      <span class="sub-tool-meta" id="title"></span>
+    </div>
   </header>
-  <div id="tips"></div>
-</div>
-<div class="toast" id="toast"></div>
-<script src="/js/api.js"></script>
-<script src="/js/render.js"></script>
-<script src="/js/tips.js"></script>
+
+  <main class="sub-tool-main">
+    <div id="tips"></div>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/js/api.js?v=4"></script>
+  <script src="/js/render.js?v=4"></script>
+  <script src="/js/tips.js?v=4"></script>
 </body>
 </html>

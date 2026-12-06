@@ -104,14 +104,24 @@ function initBottomSheet() {
 
 /* ---------------- 加载 ---------------- */
 async function load() {
-  if (!TRIP_ID) { location.href = "/"; return; }
-  const encId = encodeURIComponent(TRIP_ID);
-  const lb = document.getElementById("link-budget");
-  const lt = document.getElementById("link-tips");
-  const lh = document.getElementById("link-handbook");
-  if (lb) lb.href = `/budget.html?trip=${encId}`;
-  if (lt) lt.href = `/tips.html?trip=${encId}`;
-  if (lh) lh.href = `/handbook.html?trip=${encId}`;
+  if (!TRIP_ID) { location.href = "/app.html"; return; }
+
+  // 顶栏「预算 / 贴士 / 导出手册」改为工作区内悬浮模态弹窗，不跳转离开当前页
+  document.querySelectorAll("#top-links [data-tool-tab]").forEach((btn) => {
+    btn.onclick = () => openToolModal(btn.dataset.toolTab);
+  });
+  const modal = document.getElementById("tool-modal");
+  const mClose = document.getElementById("tool-modal-close");
+  if (mClose) mClose.onclick = closeToolModal;
+  if (modal) {
+    modal.onclick = (ev) => { if (ev.target.id === "tool-modal") closeToolModal(); };
+  }
+  document.querySelectorAll("#tool-modal-tabs [data-mtab]").forEach((btn) => {
+    btn.onclick = () => openToolModal(btn.dataset.mtab);
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") closeToolModal();
+  });
 
   try {
     DATA = await API.get(TRIP_ID);
@@ -120,8 +130,127 @@ async function load() {
     if (DATA.command && DATA.command.message) toast(DATA.command.message);
   } catch (e) {
     document.getElementById("items").innerHTML =
-      `<div class="empty">${esc(e.message)}<br><br><a class="btn" href="/">重新开始</a></div>`;
+      `<div class="empty">${esc(e.message)}<br><br><a class="btn" href="/app.html">重新开始</a></div>`;
   }
+}
+
+/* ---------------- 悬浮工具模态弹窗（预算清单 / 出行贴士 / 行程手册） ---------------- */
+function closeToolModal() {
+  const modal = document.getElementById("tool-modal");
+  if (modal) modal.classList.remove("open");
+}
+
+function openToolModal(tab) {
+  if (!DATA) return;
+  const modal = document.getElementById("tool-modal");
+  const body = document.getElementById("tool-modal-body");
+  const titleEl = document.getElementById("tool-modal-title");
+  const subEl = document.getElementById("tool-modal-sub");
+  if (!modal || !body) return;
+
+  const titles = { budget: "预算清单", tips: "出行贴士", handbook: "行程手册预览" };
+  if (titleEl) titleEl.textContent = titles[tab] || "行程工具";
+  if (subEl) {
+    const t = DATA.request || {};
+    const s = DATA.summary || {};
+    subEl.textContent = `${t.destination || ""} · ${s.day_count || 0} 天 · ${s.people || 1} 人`;
+  }
+  document.querySelectorAll("#tool-modal-tabs [data-mtab]").forEach((b) => {
+    b.classList.toggle("on", b.dataset.mtab === tab);
+  });
+
+  if (tab === "budget") {
+    body.innerHTML = renderBudgetModalHtml();
+  } else if (tab === "tips") {
+    body.innerHTML = renderTipsModalHtml();
+  } else if (tab === "handbook") {
+    const url = `/handbook.html?trip=${encodeURIComponent(TRIP_ID)}`;
+    body.innerHTML = `
+      <div class="tm-handbook-bar">
+        <span class="tm-hb-note">支持浏览器直接打印或「另存为 PDF」离线随身携带</span>
+        <div class="tm-hb-ops">
+          <a class="btn-outline-sm" href="${url}" target="_blank" style="text-decoration:none;display:inline-flex;align-items:center">新窗口打开 ↗</a>
+          <button type="button" class="btn-send-cmd" id="tm-hb-print" style="height:32px;padding:0 14px;font-size:12.5px">打印 / 存为 PDF</button>
+        </div>
+      </div>
+      <iframe class="tm-handbook-frame" id="tm-handbook-frame" src="${url}" title="行程手册预览"></iframe>`;
+    const pBtn = document.getElementById("tm-hb-print");
+    if (pBtn) {
+      pBtn.onclick = () => {
+        const f = document.getElementById("tm-handbook-frame");
+        if (f && f.contentWindow) f.contentWindow.print();
+      };
+    }
+  }
+
+  modal.classList.add("open");
+}
+
+function renderBudgetModalHtml() {
+  const b = DATA.budget || {};
+  const cats = b.categories || [];
+  const colors = { ticket: "#0F766E", food: "#D97706", transport: "#0284C7", hotel: "#6366F1" };
+  const pct = b.limit ? Math.round((b.total / b.limit) * 100) : 0;
+  const barPct = Math.min(100, pct);
+  const daysHtml = (DATA.days || []).map((d) => `
+    <div class="tm-day-row">
+      <span><b>D${d.day_index}</b> · ${esc((d.date || "").slice(5))} ${esc(d.weekday || "")}</span>
+      <span class="tm-day-meta">${(d.items || []).length} 个站点</span>
+      <strong>${yuan(d.day_cost)}</strong>
+    </div>`).join("");
+
+  const catHtml = cats.map((c) => `
+    <div class="tm-cat-card">
+      <div class="tm-cat-top">
+        <span class="tm-cat-name"><i style="background:${colors[c.key] || "#0F766E"}"></i>${esc(c.label || c.key)}</span>
+        <strong class="tm-cat-amt">${yuan(c.amount)}</strong>
+      </div>
+      <div class="tm-cat-track"><div style="width:${Math.min(100, Math.round((c.ratio || 0) * 100))}%;background:${colors[c.key] || "#0F766E"}"></div></div>
+      <div class="tm-cat-foot">
+        <span>占比 ${Math.round((c.ratio || 0) * 100)}%</span>
+        ${c.high ? `<span class="tm-cat-high">占比偏高</span>` : ""}
+      </div>
+    </div>`).join("");
+
+  const sugHtml = (b.suggestions || []).length
+    ? `<div class="tm-sug-box"><h4>省钱与优化建议</h4><ul>${b.suggestions.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>`
+    : "";
+
+  return `
+    <div class="tm-budget-hero">
+      <div>
+        <div class="tm-k">全程预估总花销</div>
+        <div class="tm-big ${b.over_budget ? "over" : ""}">${yuan(b.total)}${
+          b.limit ? `<small> / 上限 ${yuan(b.limit)}（${pct}%）</small>` : `<small> · 预算不限</small>`}</div>
+      </div>
+      ${b.over_budget ? `<span class="dock-over-pill">超出约 ${yuan(b.total - b.limit)}</span>` : `<span class="tm-ok-pill">预算可控</span>`}
+    </div>
+    ${b.limit ? `<div class="sum-bar-track" style="height:6px;margin:12px 0 18px"><div class="sum-bar-fill ${b.over_budget ? "over" : ""}" style="width:${barPct}%"></div></div>` : `<div style="height:14px"></div>`}
+    <div class="tm-cat-grid">${catHtml}</div>
+    ${sugHtml}
+    <div class="tm-sec-title">逐日花销明细</div>
+    <div class="tm-day-list">${daysHtml}</div>`;
+}
+
+function renderTipsModalHtml() {
+  const raw = DATA.tips || [];
+  if (!raw.length) {
+    return `<div class="tm-empty">当前行程暂无额外提醒，出发前留意实时天气与预约信息即可。</div>`;
+  }
+  const icons = { weather: "🌤", dress: "🧥", rain: "🌧", booking: "🎫", spot: "📍", general: "✦" };
+  return `<div class="tm-tips-list">${raw.map((t) => {
+    const title = typeof t === "string" ? "出行提醒" : (t.title || t.category || "出行贴士");
+    const content = typeof t === "string" ? t : (t.content || t.text || t.message || "");
+    const ico = typeof t === "string" ? "✦" : (icons[t.type || t.category] || "✦");
+    return `
+      <div class="tm-tip-card">
+        <span class="tm-tip-ico" aria-hidden="true">${ico}</span>
+        <div>
+          <div class="tm-tip-title">${esc(title)}</div>
+          <div class="tm-tip-desc">${esc(content)}</div>
+        </div>
+      </div>`;
+  }).join("")}</div>`;
 }
 
 function markDirty() {
@@ -135,12 +264,24 @@ function render(opts = {}) {
   document.getElementById("title").textContent = (t.destination || "") + " " + s.day_count + " 日";
   document.getElementById("meta").textContent = `${s.people} 人 · ${s.item_count} 个地点`;
 
+  const pct = s.budget_limit ? Math.min(100, Math.round((s.total_cost / s.budget_limit) * 100)) : 0;
   document.getElementById("summary").innerHTML = `
-    <span>${esc(s.start_date || "")} 起</span>
-    <span>${s.day_count} 天</span>
-    <span class="amount ${s.over_budget ? "over" : ""}">${yuan(s.total_cost)}${
-      s.budget_limit ? " / " + yuan(s.budget_limit) : ""}</span>
-    <span class="muted">${s.item_count} 个地点</span>`;
+    <div class="sum-kpi">
+      <span class="sum-k">出发与周期</span>
+      <span class="sum-v">${esc((s.start_date || "待定").slice(5))} 起 · ${s.day_count} 天</span>
+    </div>
+    <div class="sum-kpi sum-kpi-budget">
+      <div class="sum-k-row">
+        <span class="sum-k">预算消耗</span>
+        <span class="amount ${s.over_budget ? "over" : ""}">${yuan(s.total_cost)}${
+          s.budget_limit ? `<small> / ${yuan(s.budget_limit)}</small>` : ""}</span>
+      </div>
+      ${s.budget_limit ? `<div class="sum-bar-track"><div class="sum-bar-fill ${s.over_budget ? "over" : ""}" style="width:${pct}%"></div></div>` : ""}
+    </div>
+    <div class="sum-kpi sum-kpi-stops">
+      <span class="sum-k">日程站点</span>
+      <span class="sum-v">${s.item_count} 处</span>
+    </div>`;
 
   renderPlanNote();
   if (!opts.skipMap) loadMap();
@@ -197,9 +338,9 @@ function renderDayNav() {
     el.onclick = () => {
       DAY = Number(el.dataset.day);
       OPEN = null;
-      const jsReady = window.XXMap && MAP_MODE === "js";
-      render({ skipMap: jsReady });
-      if (jsReady) {
+      const mapReady = window.XXMap && (MAP_MODE === "js" || MAP_MODE === "vector");
+      render({ skipMap: mapReady });
+      if (mapReady) {
         window.XXMap.focusDay(DAY);
         updateMapDayLabel();
       }
@@ -213,12 +354,18 @@ function renderDayHead() {
   const d = currentDay();
   const w = d.weather;
   const wtext = w ? `${esc(w.condition)} ${w.temp_low}~${w.temp_high}° · 雨${w.rain_prob}%` : "";
+  const qtext = quotaText(d);
   document.getElementById("dayHead").innerHTML = `
-    <span class="big">${esc(d.weekday || "")}</span>
-    ${wtext ? `<span class="m">${wtext}</span>` : ""}
-    ${quotaText(d) ? `<span class="m">${quotaText(d)}</span>` : ""}
-    <span class="m">今日 ${yuan(d.day_cost)}</span>
-    <span class="m">体力${WALK_LABEL[d.walk_level] || "—"}</span>`;
+    <div class="day-bar-main">
+      <div class="day-bar-left">
+        <span class="big">Day ${d.day_index} · ${esc(d.weekday || "")}</span>
+        ${wtext ? `<span class="day-meta-txt">${wtext}</span>` : ""}
+        <span class="day-meta-sep" aria-hidden="true">·</span>
+        <span class="day-meta-txt">体力${WALK_LABEL[d.walk_level] || "适中"}</span>
+      </div>
+      <div class="day-bar-cost">今日 <strong>${yuan(d.day_cost)}</strong></div>
+    </div>
+    ${qtext ? `<div class="day-bar-notice">${esc(qtext)}</div>` : ""}`;
 }
 
 function quotaText(d) {
@@ -247,13 +394,6 @@ function renderItems() {
   box.innerHTML = d.items.map((it) => itemCard(it)).join("") +
     `<div class="add-item" id="add-item">＋ 加一个地点</div>`;
   box.querySelectorAll(".item").forEach((el) => {
-    const id = el.dataset.id;
-    el.querySelector(".body").onclick = (ev) => {
-      if (ev.target.closest("button") || ev.target.closest("input")) return;
-      if (JUST_DRAGGED) return;
-      OPEN = OPEN === id ? null : id;
-      renderItems();
-    };
     bindDrag(el);
   });
   const cards = [...box.querySelectorAll(".item")];
@@ -304,27 +444,61 @@ function renderItems() {
   if (addBtn) addBtn.onclick = openAddPlace;
 }
 
-/* ---------------- 拖拽排序（手柄优先，长按作为补充） ---------------- */
-const DRAG = { timer: null, active: false, el: null, id: null, from: 0, to: 0, startY: 0, startX: 0 };
+/* ---------------- 丝滑跟手拖拽排序（浮空卡片 1:1 跟随鼠标 + 邻居顺滑让位 + 落位回弹） ---------------- */
+const DRAG = {
+  timer: null,
+  active: false,
+  el: null,
+  ghost: null,
+  id: null,
+  from: 0,
+  to: 0,
+  startY: 0,
+  startX: 0,
+  lastX: 0,
+  lastY: 0,
+  rect: null,
+};
 let JUST_DRAGGED = false;
 
 function beginDrag(el, ev, immediate) {
   DRAG.el = el;
   DRAG.id = el.dataset.id;
-  DRAG.startY = ev.clientY;
-  DRAG.startX = ev.clientX;
+  DRAG.startY = DRAG.lastY = ev.clientY;
+  DRAG.startX = DRAG.lastX = ev.clientX;
   DRAG.active = false;
   DRAG.to = DRAG.from = [...document.querySelectorAll("#items .item")].indexOf(el);
 
   const activate = () => {
     DRAG.active = true;
-    el.classList.add("dragging");
+    const rect = el.getBoundingClientRect();
+    DRAG.rect = rect;
+
+    // 克隆一张真实浮空卡片跟随指针 1:1 移动
+    const ghost = el.cloneNode(true);
+    ghost.classList.add("item-drag-ghost");
+    ghost.style.left = `${rect.left}px`;
+    ghost.style.top = `${rect.top}px`;
+    ghost.style.width = `${rect.width}px`;
+    ghost.style.height = `${rect.height}px`;
+    ghost.style.margin = "0";
+    document.body.appendChild(ghost);
+    DRAG.ghost = ghost;
+
+    // 触发浮起微缩动画
+    requestAnimationFrame(() => {
+      if (DRAG.ghost) DRAG.ghost.classList.add("is-lifted");
+    });
+
+    // 原位置保留虚线落点占位槽
+    el.classList.add("dragging", "is-drag-slot");
     document.body.classList.add("drag-lock");
     if (navigator.vibrate) navigator.vibrate(12);
   };
+
   clearTimeout(DRAG.timer);
   if (immediate) activate();
-  else DRAG.timer = setTimeout(activate, 400);
+  else DRAG.timer = setTimeout(activate, 320);
 }
 
 function bindDrag(el) {
@@ -358,6 +532,26 @@ document.addEventListener("pointermove", (ev) => {
     return;
   }
   if (ev.cancelable) ev.preventDefault();
+
+  // 浮空卡片 1:1 跟手移动 + 极轻方向倾角
+  if (DRAG.ghost) {
+    const moveY = ev.clientY - DRAG.startY;
+    const moveX = (ev.clientX - DRAG.startX) * 0.18;
+    const vx = ev.clientX - DRAG.lastX;
+    const tilt = Math.max(-1.6, Math.min(1.6, vx * 0.12));
+    DRAG.ghost.style.transform = `translate3d(${moveX.toFixed(1)}px, ${moveY.toFixed(1)}px, 0) scale(1.02) rotate(${tilt.toFixed(2)}deg)`;
+  }
+  DRAG.lastX = ev.clientX;
+  DRAG.lastY = ev.clientY;
+
+  // 拖近时间轴上下边缘时柔和自动滚屏
+  const scroller = document.getElementById("plan-sheet-scroll");
+  if (scroller) {
+    const sr = scroller.getBoundingClientRect();
+    if (ev.clientY < sr.top + 60) scroller.scrollTop -= 10;
+    else if (ev.clientY > sr.bottom - 60) scroller.scrollTop += 10;
+  }
+
   placeAt(ev.clientY);
 }, { passive: false });
 
@@ -372,18 +566,41 @@ async function endDrag() {
   clearTimeout(DRAG.timer);
   if (!DRAG.el) return;
   const el = DRAG.el;
+  const ghost = DRAG.ghost;
   const moved = DRAG.active && DRAG.to !== DRAG.from;
-  el.classList.remove("dragging");
+  const wasActive = DRAG.active;
+  const dragId = DRAG.id;
+  const dragTo = DRAG.to;
+
   document.body.classList.remove("drag-lock");
   DRAG.el = null;
-  if (!DRAG.active) { DRAG.active = false; return; }
+  DRAG.ghost = null;
   DRAG.active = false;
+
+  if (!wasActive) {
+    el.classList.remove("dragging", "is-drag-slot");
+    if (ghost) ghost.remove();
+    return;
+  }
+
+  // 浮空卡片平滑落回目标槽位（170ms 弹性回弹）
+  if (ghost && DRAG.rect) {
+    const dest = el.getBoundingClientRect();
+    const tx = dest.left - DRAG.rect.left;
+    const ty = dest.top - DRAG.rect.top;
+    ghost.style.transition = "transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, opacity 0.18s ease";
+    ghost.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(1) rotate(0deg)`;
+    await new Promise((r) => setTimeout(r, 175));
+    ghost.remove();
+  }
+  el.classList.remove("dragging", "is-drag-slot");
+
   if (!moved) { renderItems(); return; }
 
   JUST_DRAGGED = true;
   setTimeout(() => { JUST_DRAGGED = false; }, 350);
   try {
-    DATA = await API.patch(TRIP_ID, DRAG.id, "reorder", { seq: DRAG.to + 1 });
+    DATA = await API.patch(TRIP_ID, dragId, "reorder", { seq: dragTo + 1 });
     markDirty();
     render();
     toast("已挪动，时间已重排");
@@ -403,9 +620,26 @@ function placeAt(y) {
   if (target === -1) target = items.length - 1;
   const cur = items.indexOf(DRAG.el);
   if (target === cur) { DRAG.to = cur; return; }
+
+  // FLIP 记录邻居旧位置，让邻居卡片丝滑让位不瞬移
+  const siblings = items.filter((x) => x !== DRAG.el);
+  const firstTops = new Map(siblings.map((x) => [x, x.getBoundingClientRect().top]));
+
   if (target > cur) items[target].after(DRAG.el);
   else items[target].before(DRAG.el);
   DRAG.to = [...box.querySelectorAll(".item")].indexOf(DRAG.el);
+
+  siblings.forEach((sib) => {
+    const oldTop = firstTops.get(sib);
+    const newTop = sib.getBoundingClientRect().top;
+    const delta = oldTop - newTop;
+    if (Math.abs(delta) > 1 && typeof sib.animate === "function") {
+      sib.animate(
+        [{ transform: `translate3d(0, ${delta}px, 0)` }, { transform: "translate3d(0, 0, 0)" }],
+        { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+      );
+    }
+  });
 }
 
 function durationText(it) {
@@ -442,52 +676,75 @@ function itemCard(it) {
     ? `${MODE_LABEL[it.transport.mode] || it.transport.mode} ${it.transport.from_prev_min} 分`
     : "";
   const open = OPEN === it.item_id;
+  const otherDays = (DATA.days || []).filter((dd) => dd.day_index !== currentDay().day_index);
   return `
-  <div class="item ${conflict ? "conflict" : ""} ${open ? "open" : ""}" data-id="${esc(it.item_id)}">
-    <span class="drag-handle" title="按住拖动排序" aria-label="拖动排序">⠿</span>
-    <div class="time">${esc(it.start_time)}</div>
-    <div class="body">
-      <div class="name">${esc(it.name)}<span class="type">${TYPE_LABEL[it.type] || it.type}</span></div>
-      <div class="sub">${durationText(it)} · ¥${itemBaseCost(it)}${qtyText(it)}${tr ? " · " + tr : ""}</div>
-      ${tags || src || hours ? `<div class="tags">${tags}${src}${hours}</div>` : ""}
-      ${warns && conflict ? `<div class="warnline">⚠ ${warns}</div>` : ""}
-      <div class="item-actions">
-        <button type="button" class="btn sm ghost" data-act="swap" data-id="${esc(it.item_id)}">替换</button>
-        <button type="button" class="btn sm ghost" data-act="dur" data-id="${esc(it.item_id)}">调时长</button>
-        <button type="button" class="btn sm danger" data-act="del" data-id="${esc(it.item_id)}">删除</button>
+  <div class="item ${conflict ? "conflict" : ""} ${open ? "open" : ""}" data-id="${esc(it.item_id)}" data-type="${esc(it.type || "attraction")}">
+    <div class="item-head-row">
+      <span class="drag-handle" title="按住拖动排序" aria-label="拖动排序">⠿</span>
+      <div class="time">${esc(it.start_time)}</div>
+      <div class="body">
+        <div class="name">${esc(it.name)}<span class="type type-${esc(it.type || "attraction")}">${TYPE_LABEL[it.type] || it.type}</span></div>
+        <div class="sub">${durationText(it)} · ¥${itemBaseCost(it)}${qtyText(it)}${tr ? " · " + tr : ""}</div>
+        ${tags || src || hours ? `<div class="tags">${tags}${src}${hours}</div>` : ""}
+        ${warns && conflict ? `<div class="warnline">⚠ ${warns}</div>` : ""}
       </div>
-      ${open ? `
-      <div class="dur-edit">
-        <span>挪到</span>
-        ${(DATA.days || []).filter((dd) => dd.day_index !== currentDay().day_index)
-          .map((dd) => `<button type="button" data-act="move" data-id="${esc(it.item_id)}" data-day="${dd.day_index}">D${dd.day_index}</button>`)
-          .join("")}
-        <span class="muted">跨天调换会重算时间</span>
-      </div>
-      <div class="dur-edit">
-        <span>开始</span>
-        <input type="time" value="${esc(it.start_time)}" data-time-for="${esc(it.item_id)}" />
-        <span class="muted">改完后续顺延</span>
-      </div>` : ""}
-      ${open && it.type !== "hotel" ? `
-      <div class="dur-edit" data-id="${esc(it.item_id)}">
-        <button type="button" data-act="dur-15" data-id="${esc(it.item_id)}">−15 分</button>
-        <span>${durationText(it)}</span>
-        <button type="button" data-act="dur+15" data-id="${esc(it.item_id)}">+15 分</button>
-      </div>` : ""}
-      ${open ? `
-      <div class="cost-edit">
-        <span>单价 ¥${it.qty_label ? "（每" + it.qty_label + "）" : ""}</span>
-        <input type="number" min="0" step="10" inputmode="numeric"
-               value="${itemBaseCost(it)}" data-cost-for="${esc(it.item_id)}" />
-        ${(it.transport && it.transport.fare) ? `<span class="muted">交通另计 ¥${it.transport.fare}</span>` : ""}
-        <span class="muted">自动重算预算</span>
-      </div>` : ""}
-      <div class="hover-ops">
-        <button type="button" data-act="up" data-id="${esc(it.item_id)}" title="上移" aria-label="上移">↑</button>
-        <button type="button" data-act="down" data-id="${esc(it.item_id)}" title="下移" aria-label="下移">↓</button>
+      <div class="item-right-ops">
+        <div class="hover-ops">
+          <button type="button" data-act="up" data-id="${esc(it.item_id)}" title="上移" aria-label="上移">↑</button>
+          <button type="button" data-act="down" data-id="${esc(it.item_id)}" title="下移" aria-label="下移">↓</button>
+        </div>
+        <button type="button" class="item-edit-toggle ${open ? "is-open" : ""}" data-act="toggle-edit" data-id="${esc(it.item_id)}" aria-expanded="${open ? "true" : "false"}">
+          <span>${open ? "收起" : "编辑"}</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
       </div>
     </div>
+
+    ${open ? `
+    <div class="item-edit-panel">
+      <div class="iep-grid">
+        <div class="iep-cell">
+          <span class="iep-label">开始时间</span>
+          <input class="iep-input" type="time" value="${esc(it.start_time)}" data-time-for="${esc(it.item_id)}" />
+        </div>
+        ${it.type !== "hotel" ? `
+        <div class="iep-cell">
+          <span class="iep-label">停留时长</span>
+          <div class="iep-stepper">
+            <button type="button" data-act="dur-15" data-id="${esc(it.item_id)}">−15分</button>
+            <span>${durationText(it)}</span>
+            <button type="button" data-act="dur+15" data-id="${esc(it.item_id)}">+15分</button>
+          </div>
+        </div>` : `
+        <div class="iep-cell">
+          <span class="iep-label">类型</span>
+          <span class="iep-static">夜间住宿安排</span>
+        </div>`}
+        <div class="iep-cell">
+          <span class="iep-label">费用单价${it.qty_label ? "（每" + esc(it.qty_label) + "）" : ""}</span>
+          <div class="iep-money">
+            <span>¥</span>
+            <input type="number" min="0" step="10" inputmode="numeric" value="${itemBaseCost(it)}" data-cost-for="${esc(it.item_id)}" />
+          </div>
+        </div>
+        <div class="iep-cell">
+          <span class="iep-label">挪到其他天</span>
+          <div class="iep-days">
+            ${otherDays.length
+              ? otherDays.map((dd) => `<button type="button" data-act="move" data-id="${esc(it.item_id)}" data-day="${dd.day_index}">D${dd.day_index}</button>`).join("")
+              : `<span class="iep-static">仅 1 天</span>`}
+          </div>
+        </div>
+      </div>
+
+      <div class="iep-foot">
+        <div class="iep-foot-l">
+          <button type="button" class="iep-btn" data-act="swap" data-id="${esc(it.item_id)}">替换地点</button>
+          <button type="button" class="iep-btn is-danger" data-act="del" data-id="${esc(it.item_id)}">删除该项</button>
+        </div>
+        <button type="button" class="iep-btn is-done" data-act="toggle-edit" data-id="${esc(it.item_id)}">完成收起</button>
+      </div>
+    </div>` : ""}
   </div>`;
 }
 
@@ -515,41 +772,71 @@ function renderSide() {
       amt ? ` <span class="muted">${ratio}%</span>` : ""}</span></div>`;
   };
 
+  const DOCK_COLORS = {
+    ticket: "#0F766E",
+    food: "#D97706",
+    transport: "#0284C7",
+    hotel: "#6366F1",
+  };
+  const catTile = (label, key) => {
+    const amt = dayCats[key] || 0;
+    const ratio = d.day_cost ? Math.round(amt / dayTotal * 100) : 0;
+    return `
+      <div class="dock-cat">
+        <span class="dock-cat-k"><i style="background:${DOCK_COLORS[key]}"></i>${label}</span>
+        <strong class="dock-cat-v">${yuan(amt)}</strong>
+        <span class="dock-cat-p">${ratio}%</span>
+      </div>`;
+  };
+
   document.getElementById("side").innerHTML = `
-    <div class="card">
-      <h2>当天预算 ${yuan(d.day_cost)}${dayLimit ? `<span class="muted" style="font-size:12px;font-weight:400"> / 日均 ${yuan(dayLimit)}（${dayPct}%）</span>` : ""}
-        ${dayOver ? `<span class="hint over" style="font-size:12px;margin-left:6px">超出约 ${yuan(d.day_cost - dayLimit)}</span>` : ""}</h2>
-      <div class="stacked">${["ticket", "food", "transport", "hotel"].map((k) => {
-        const amt = dayCats[k] || 0;
-        return amt ? `<span title="¥${amt}" style="width:${(amt / (d.day_cost || 1) * 100).toFixed(1)}%;background:${CAT_COLOR[k]}"></span>` : "";
-      }).join("")}</div>
-      ${dayLimit ? `<div class="bar ${dayOver ? "warn" : ""}"><i style="width:${Math.max(barPct, 2)}%"></i></div>` : ""}
-      ${catRow("门票", "ticket")}
-      ${catRow("餐饮", "food")}
-      ${catRow("交通", "transport")}
-      ${catRow("住宿", "hotel")}
-      <div class="stat" style="margin-top:8px;padding-top:8px;border-top:0.5px solid var(--hairline)">
-        <b>全程合计</b>
-        <b class="${b.over_budget ? "hint over" : ""}">${yuan(b.total)}${
-          b.limit ? " / " + yuan(b.limit) + `（${Math.round(b.total / b.limit * 100)}%）` : ""}</b>
+    <div class="dock-budget-card">
+      <div class="dock-budget-head">
+        <div class="dock-budget-left">
+          <span class="dock-budget-title">当天预算</span>
+          <strong class="dock-budget-main">${yuan(d.day_cost)}</strong>
+          ${dayLimit ? `<span class="dock-budget-sub">/ 日均 ${yuan(dayLimit)} (${dayPct}%)</span>` : ""}
+          ${dayOver ? `<span class="dock-over-pill">超出约 ${yuan(d.day_cost - dayLimit)}</span>` : ""}
+        </div>
+        <div class="dock-budget-total">
+          <span>全程合计</span>
+          <b class="${b.over_budget ? "over" : ""}">${yuan(b.total)}${
+            b.limit ? ` / ${yuan(b.limit)}` : ""}</b>
+        </div>
       </div>
-      ${warnList.length ? `<h2 style="margin-top:16px">时间校验</h2>
-        <ul class="warn-list">${warnList.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
+
+      <div class="dock-stacked">
+        ${["ticket", "food", "transport", "hotel"].map((k) => {
+          const amt = dayCats[k] || 0;
+          return amt ? `<span title="${k}: ¥${amt}" style="width:${(amt / (d.day_cost || 1) * 100).toFixed(1)}%;background:${DOCK_COLORS[k]}"></span>` : "";
+        }).join("")}
+      </div>
+
+      <div class="dock-cats-grid">
+        ${catTile("门票", "ticket")}
+        ${catTile("餐饮", "food")}
+        ${catTile("交通", "transport")}
+        ${catTile("住宿", "hotel")}
+      </div>
+
+      ${warnList.length ? `<div class="dock-warn-strip">⚠ ${esc(warnList[0])}${warnList.length > 1 ? ` 等 ${warnList.length} 项提示` : ""}</div>` : ""}
     </div>`;
 }
 
 function renderBottom() {
   const d = currentDay();
   const b = DATA.budget;
-  const encId = encodeURIComponent(TRIP_ID);
   document.getElementById("bottom").innerHTML = `
     <span class="muted">今日 ${yuan(d.day_cost)}</span>
     <span class="amount ${b.over_budget ? "over" : ""}">合计 ${yuan(b.total)}${
       b.limit ? "/" + yuan(b.limit) : ""}</span>
     <span class="spacer"></span>
-    <a class="btn sm ghost" href="/handbook.html?trip=${encId}" target="_blank">手册</a>
-    <a class="btn sm ghost" href="/budget.html?trip=${encId}">预算</a>
-    <a class="btn sm ghost" href="/tips.html?trip=${encId}">贴士</a>`;
+    <button type="button" class="btn sm ghost" data-open-tool="handbook">手册</button>
+    <button type="button" class="btn sm ghost" data-open-tool="budget">预算</button>
+    <button type="button" class="btn sm ghost" data-open-tool="tips">贴士</button>`;
+  document.querySelectorAll("#bottom [data-open-tool]").forEach((btn) => {
+    btn.onclick = () => openToolModal(btn.dataset.openTool);
+  });
 }
 
 /* ---------------- 地图 ---------------- */
@@ -643,6 +930,17 @@ async function renderJsMap(box) {
 async function renderStaticMap(box) {
   const m = await API.tripMap(TRIP_ID);
   if (!m.layers || !m.layers.length) {
+    const pts = (m.points || []).map((p) => ({ ...p }));
+    (DATA.days || []).forEach((d) => d.items.forEach((it) => {
+      const hit = pts.find((p) => p.name === it.name && p.day === d.day_index);
+      if (hit) { hit.time = it.start_time; hit.memo = it.memo || ""; }
+    }));
+    if (pts.length && window.XXMap && typeof window.XXMap.initVector === "function") {
+      MAP_MODE = "vector";
+      MAP_POINTS = pts;
+      window.XXMap.initVector(box, { points: pts, city: DATA.city || "", day: DAY });
+      return;
+    }
     const why = m.reason === "NO_AMAP_KEY" || m.reason === "NO_JS_KEY"
       ? "配置 AMAP_KEY（服务端）或 AMAP_JS_KEY（前端）后将在此显示实时路线地图"
       : "这条行程还没有坐标数据";
@@ -699,6 +997,11 @@ async function exportMap(m) {
 /* ---------------- 交互 ---------------- */
 async function onAct(act, itemId, ev) {
   try {
+    if (act === "toggle-edit") {
+      OPEN = OPEN === itemId ? null : itemId;
+      renderItems();
+      return;
+    }
     if (act === "del") return doDelete(itemId);
     if (act === "dur") return doDuration(itemId);
     if (act === "swap") return openSwap(itemId);

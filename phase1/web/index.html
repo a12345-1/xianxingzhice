@@ -7,6 +7,12 @@
   <link rel="preconnect" href="https://fonts.loli.net" crossorigin />
   <link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@400;600&family=ZCOOL+XiaoWei&display=swap" />
   <link rel="stylesheet" href="/css/landing.css" />
+  <link rel="stylesheet" href="/css/docs.css" />
+  <script>
+    if (new URLSearchParams(location.search).get("view") === "docs") {
+      document.documentElement.classList.add("is-docs-mode");
+    }
+  </script>
   <script src="/js/api.js"></script>
 </head>
 <body class="landing-body">
@@ -23,7 +29,7 @@
       <nav class="lp-nav" aria-label="主导航">
         <a class="lp-nav-link hide-sm" href="#features">核心能力</a>
         <a class="lp-nav-link hide-sm" href="#modes">双模式</a>
-        <a class="lp-nav-link" href="https://gitee.com/limil123/LeisurelyWisdomStrategy/tree/main/docs" target="_blank" rel="noopener noreferrer">使用文档</a>
+        <a class="lp-nav-link" href="/?view=docs">使用文档</a>
         <a class="lp-nav-link" href="https://gitee.com/limil123/LeisurelyWisdomStrategy" target="_blank" rel="noopener noreferrer">Gitee</a>
         <button type="button" class="lp-theme-btn" id="lp-theme-toggle" title="切换浅色 / 深色主题" aria-label="切换浅色或深色主题">
           <svg class="ico-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -200,7 +206,7 @@
           <span class="lp-meta-ext" aria-hidden="true">↗</span>
         </a>
         <span class="lp-meta-sep" aria-hidden="true"></span>
-        <a class="lp-meta-link" href="https://gitee.com/limil123/LeisurelyWisdomStrategy/tree/main/docs" target="_blank" rel="noopener noreferrer">
+        <a class="lp-meta-link" href="/?view=docs">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           <span>使用文档</span>
           <span class="lp-meta-ext" aria-hidden="true">↗</span>
@@ -512,11 +518,503 @@
       <a href="/app.html?mode=solo">单人出行</a>
       <a href="/app.html?mode=group">多人同游</a>
       <a href="/saved.html">我的行程</a>
-      <a href="https://gitee.com/limil123/LeisurelyWisdomStrategy/tree/main/docs" target="_blank" rel="noopener noreferrer">使用文档</a>
+      <a href="/?view=docs">使用文档</a>
       <a href="https://gitee.com/limil123/LeisurelyWisdomStrategy" target="_blank" rel="noopener noreferrer">Gitee 仓库</a>
     </div>
   </footer>
 
+  <!-- ======================================================================
+       独立使用文档页（/?view=docs）：大厂三栏式旗舰产品文档中心
+       ====================================================================== -->
+  <div class="docs-shell" id="docs-shell">
+    <!-- 顶部吸顶毛玻璃导航 -->
+    <header class="doc-topbar">
+      <div class="doc-topbar-inner">
+        <div class="doc-topbar-left">
+          <button type="button" class="doc-menu-btn" id="doc-menu-btn" aria-label="展开文档目录">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <a class="doc-brand" href="/">
+            <span class="doc-brand-mark" aria-hidden="true">闲</span>
+            <span>闲行智策</span>
+          </a>
+          <span class="doc-brand-sep" aria-hidden="true"></span>
+          <span class="doc-brand-tag">Docs</span>
+        </div>
+
+        <button type="button" class="doc-search-trigger" id="doc-search-trigger" aria-label="搜索文档">
+          <span class="doc-search-left">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span>搜索文档、功能、快捷键…</span>
+          </span>
+          <span class="doc-kbd">Ctrl K</span>
+        </button>
+
+        <div class="doc-topbar-right">
+          <a class="doc-top-link" href="/">返回官网</a>
+          <a class="doc-top-link" href="https://gitee.com/limil123/LeisurelyWisdomStrategy/tree/main/docs" target="_blank" rel="noopener noreferrer">技术文档 ↗</a>
+          <a class="doc-cta-btn" href="/app.html?mode=solo">开始规划 →</a>
+          <button type="button" class="doc-icon-btn" id="doc-theme-toggle" title="切换浅色 / 深色主题" aria-label="切换浅色或深色主题">
+            <svg class="ico-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="ico-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 三栏主体：左导航 + 中正文 + 右目录 -->
+    <div class="doc-layout">
+      <!-- 左栏：分组导航 -->
+      <aside class="doc-sidebar" id="doc-sidebar" aria-label="文档目录导航">
+        <div class="doc-nav-group">
+          <div class="doc-nav-group-title">入门指南</div>
+          <nav class="doc-nav-list">
+            <a class="doc-nav-item is-active" href="#doc-quickstart">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>快速上手</span>
+            </a>
+            <a class="doc-nav-item" href="#doc-cities">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              <span>支持城市与运行模式</span>
+            </a>
+          </nav>
+        </div>
+
+        <div class="doc-nav-group">
+          <div class="doc-nav-group-title">核心工作台</div>
+          <nav class="doc-nav-list">
+            <a class="doc-nav-item" href="#doc-solo">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <span>单人出行工作台</span>
+            </a>
+            <a class="doc-nav-item" href="#doc-group">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>多人同游协同</span>
+            </a>
+          </nav>
+        </div>
+
+        <div class="doc-nav-group">
+          <div class="doc-nav-group-title">行程精修与导出</div>
+          <nav class="doc-nav-list">
+            <a class="doc-nav-item" href="#doc-editor">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              <span>拖拽排序与卡片编辑</span>
+            </a>
+            <a class="doc-nav-item" href="#doc-map-budget">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+              <span>路线沙盘、预算与导出</span>
+            </a>
+          </nav>
+        </div>
+
+        <div class="doc-nav-group">
+          <div class="doc-nav-group-title">进阶与帮助</div>
+          <nav class="doc-nav-list">
+            <a class="doc-nav-item" href="#doc-shortcuts">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.001M10 8h.001M14 8h.001M18 8h.001M8 12h.001M12 12h.001M16 12h.001M7 16h10"/></svg>
+              <span>快捷键与界面技巧</span>
+            </a>
+            <a class="doc-nav-item" href="#doc-faq">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              <span>常见问题 FAQ</span>
+            </a>
+          </nav>
+        </div>
+
+        <div class="doc-sidebar-card">
+          <div class="doc-sidebar-card-title">开发者与部署</div>
+          <p>需要配置高德地图 Key、接入大模型或自建服务器部署？请查阅开源仓库技术文档。</p>
+          <a href="https://gitee.com/limil123/LeisurelyWisdomStrategy/tree/main/docs" target="_blank" rel="noopener noreferrer">前往 Gitee 技术文档 ↗</a>
+        </div>
+      </aside>
+
+      <!-- 中栏：旗舰精排正文 -->
+      <main class="doc-article">
+        <div class="doc-breadcrumb" aria-label="当前位置">
+          <a href="/">闲行智策</a>
+          <span>/</span>
+          <span>使用文档</span>
+          <span>/</span>
+          <span class="is-cur" id="doc-breadcrumb-cur">快速上手</span>
+        </div>
+
+        <!-- 文档主头 -->
+        <div class="doc-hero">
+          <div class="doc-hero-badge">
+            <span class="doc-hero-dot" aria-hidden="true"></span>
+            <span>官方使用手册 · Product Guide</span>
+          </div>
+          <h1>闲行智策使用文档</h1>
+          <p class="doc-hero-lead">
+            「闲行智策」是一款面向电脑与手机双端的 AI 智能旅行规划助手。只需一句话描述你的出行想法，即可自动生成顺路、省心、预算透明的每日行程，并支持多人扫码协同决策、可视化拖拽微调与一键导出手册。
+          </p>
+
+          <div class="doc-entry-grid">
+            <a class="doc-entry-card" href="/app.html?mode=solo">
+              <div class="doc-entry-head">
+                <span class="doc-entry-ico">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </span>
+                <span class="doc-entry-arrow">↗</span>
+              </div>
+              <strong>单人出行工作台</strong>
+              <span>适合独行、情侣或家庭，一句话生成专属行程与预算清单。</span>
+            </a>
+            <a class="doc-entry-card" href="/app.html?mode=group">
+              <div class="doc-entry-head">
+                <span class="doc-entry-ico">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </span>
+                <span class="doc-entry-arrow">↗</span>
+              </div>
+              <strong>多人同游协作室</strong>
+              <span>一键生成组码与二维码，汇总同伴口味与忌口自动折中排期。</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- 章节 01：快速上手 -->
+        <section class="doc-section" id="doc-quickstart">
+          <span class="doc-sec-kicker">01 · QUICK START</span>
+          <h2>三步开启一趟轻松旅行</h2>
+          <p>无需复杂注册，也无需在多个地图与攻略软件间反复切换。按照以下三个步骤，通常不到 1 分钟即可拿到一份可直接出发的完整日程。</p>
+
+          <div class="doc-stepper">
+            <div class="doc-step">
+              <span class="doc-step-num">1</span>
+              <h4>选择出行模式</h4>
+              <p>独行、情侣或家庭出行，进入「单人出行」工作台；3–6 位好友结伴或团建，进入「多人同游」创建同行组。</p>
+            </div>
+            <div class="doc-step">
+              <span class="doc-step-num">2</span>
+              <h4>用自然语言说清需求</h4>
+              <p>在中央指令舱输入目的地、天数、预算或偏好（如“少走路”“吃货路线”），参数胶囊会实时自动识别并点亮；也可以不打字，直接点击胶囊选好条件。</p>
+            </div>
+            <div class="doc-step">
+              <span class="doc-step-num">3</span>
+              <h4>可视化微调并导出带走</h4>
+              <p>进入行程详情页后，可通过拖拽调整游览顺序、展开卡片修改时长与价格，查看右侧路线图与四类预算仪表盘，满意后一键保存或导出打印手册。</p>
+            </div>
+          </div>
+
+          <div class="doc-callout">
+            <svg class="doc-callout-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <div class="doc-callout-body">
+              <strong>数据隔离说明</strong>
+              <p>单人出行与多人同游的历史行程在工作台左侧边栏<strong>各自独立展示</strong>，互不干扰；如需统一管理、复制或删除全部已保存行程，可在左下角「设置 → 查看全部已保存行程」中操作。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 章节 02：支持城市与运行模式 -->
+        <section class="doc-section" id="doc-cities">
+          <span class="doc-sec-kicker">02 · CITIES &amp; ENGINE</span>
+          <h2>支持城市与双模式运行引擎</h2>
+          <p>系统内置了国内 8 座热门旅游城市的精选景点、餐饮、住宿与地理坐标数据，开箱即用：</p>
+
+          <div class="doc-city-grid">
+            <div class="doc-city-pill"><strong>杭州</strong><span>西湖 · 江南慢游</span></div>
+            <div class="doc-city-pill"><strong>成都</strong><span>川味美食 · 巴适人文</span></div>
+            <div class="doc-city-pill"><strong>上海</strong><span>摩登外滩 · 艺术街区</span></div>
+            <div class="doc-city-pill"><strong>长沙</strong><span>湘江夜景 · 烟火小吃</span></div>
+            <div class="doc-city-pill"><strong>重庆</strong><span>8D 山城 · 江景火锅</span></div>
+            <div class="doc-city-pill"><strong>西安</strong><span>盛唐古都 · 碳水盛宴</span></div>
+            <div class="doc-city-pill"><strong>北京</strong><span>京韵中轴 · 历史名胜</span></div>
+            <div class="doc-city-pill"><strong>广州</strong><span>岭南早茶 · 珠江风情</span></div>
+          </div>
+
+          <h3>本地规则引擎 vs 大模型与高德增强模式</h3>
+          <div class="doc-table-wrap">
+            <table class="doc-table">
+              <thead>
+                <tr>
+                  <th>能力维度</th>
+                  <th>开箱即用（本地规则模式）</th>
+                  <th>完整配置（大模型 + 高德 Key）</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>行程生成</strong></td>
+                  <td>毫秒级响应，基于顺路聚簇与预算约束生成</td>
+                  <td>接入大语言模型，提供更细腻的语境理解与个性化推荐</td>
+                </tr>
+                <tr>
+                  <td><strong>地图可视化</strong></td>
+                  <td>自动呈现互动式「离线矢量路线沙盘」，切天联动</td>
+                  <td>自动切换为高德实时底图，支持缩放与真实路网折线</td>
+                </tr>
+                <tr>
+                  <td><strong>城市扩展</strong></td>
+                  <td>内置 8 座热门城市离线精选库</td>
+                  <td>支持通过高德接口联网拉取更多城市实时 POI</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 章节 03：单人出行工作台 -->
+        <section class="doc-section" id="doc-solo">
+          <span class="doc-sec-kicker">03 · SOLO WORKSPACE</span>
+          <h2>单人出行工作台</h2>
+          <p>单人工作台采用极简中央指令舱设计。你可以像和朋友聊天一样输入需求，点击下方示例右侧的「复制」即可直接粘贴体验：</p>
+
+          <div class="doc-prompt-box">
+            <div class="doc-prompt-head">
+              <span>推荐输入示例（点击右侧一键复制）</span>
+              <span>支持自然语言自动解析</span>
+            </div>
+            <div class="doc-prompt-list">
+              <div class="doc-prompt-row">
+                <div>
+                  <span class="doc-prompt-text">五天四晚，成都，吃货路线，预算 2000</span>
+                  <span class="doc-prompt-tag">美食 · 预算控制</span>
+                </div>
+                <button type="button" class="doc-copy-btn" data-copy="五天四晚，成都，吃货路线，预算 2000">复制</button>
+              </div>
+              <div class="doc-prompt-row">
+                <div>
+                  <span class="doc-prompt-text">十一去杭州，情侣两人，预算 5000，不想太挤</span>
+                  <span class="doc-prompt-tag">情侣 · 避挤</span>
+                </div>
+                <button type="button" class="doc-copy-btn" data-copy="十一去杭州，情侣两人，预算 5000，不想太挤">复制</button>
+              </div>
+              <div class="doc-prompt-row">
+                <div>
+                  <span class="doc-prompt-text">周末两天长沙放松游，多看江景少走路</span>
+                  <span class="doc-prompt-tag">慢节奏 · 轻量</span>
+                </div>
+                <button type="button" class="doc-copy-btn" data-copy="周末两天长沙放松游，多看江景少走路">复制</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="doc-feat-grid">
+            <div class="doc-feat-card">
+              <strong>实时参数胶囊联动</strong>
+              <p>未输入文字时胶囊保持清爽待选态；输入文字后系统自动识别并点亮「目的地 / 出发天数 / 预算」胶囊，也可随时手动微调。</p>
+            </div>
+            <div class="doc-feat-card">
+              <strong>温和多轮补槽</strong>
+              <p>如果只说了“我想出去散散心”而缺少城市或天数，系统仅会温和追问缺失的关键项，绝不重复询问已填写的条件。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 章节 04：多人同游协同 -->
+        <section class="doc-section" id="doc-group">
+          <span class="doc-sec-kicker">04 · GROUP COLLABORATION</span>
+          <h2>多人同游 · 组码扫码协同决策</h2>
+          <p>多人结伴出行最容易在“吃什么、走多快、住哪里”上反复拉扯。多人同游模式将决策流程拆分为三个无痛环节：</p>
+
+          <div class="doc-stepper">
+            <div class="doc-step">
+              <span class="doc-step-num">1</span>
+              <h4>组长建组并生成组码</h4>
+              <p>进入多人工作台，选好目的地城市、出行天数、全组共用预算，并可自由选择组码长度（6 位 / 8 位 / 10 位）。建组成功后立即获得专属组码与手机扫码二维码。</p>
+            </div>
+            <div class="doc-step">
+              <span class="doc-step-num">2</span>
+              <h4>同伴扫码或输码提交偏好</h4>
+              <p>最多支持 6 位成员加入同一同行组。每位伙伴在手机或电脑上独立勾选自己的口味偏好（如爱吃辣、偏清淡）、游览节奏、步行耐受度与饮食忌口。</p>
+            </div>
+            <div class="doc-step">
+              <span class="doc-step-num">3</span>
+              <h4>一键汇总生成折中方案</h4>
+              <p>组长端实时同步已加入的成员列表与偏好标签。全员到齐后点击「开始生成行程」，引擎会自动采用<strong>最舒缓的步速标准 + 全员忌口并集</strong>，兼顾每一位同行人的体验。</p>
+            </div>
+          </div>
+
+          <div class="doc-callout is-warn">
+            <svg class="doc-callout-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <div class="doc-callout-body">
+              <strong>关于组长权限</strong>
+              <p>为防止多人误操作覆盖方案，只有建组的组长可以点击「开始生成行程」；同伴可随时刷新查看最终生成的共享行程。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 章节 05：拖拽排序与卡片编辑 -->
+        <section class="doc-section" id="doc-editor">
+          <span class="doc-sec-kicker">05 · VISUAL TIMELINE EDITOR</span>
+          <h2>可视化拖拽排序与卡片精修</h2>
+          <p>生成行程后会自动进入行程浏览与编辑页。整个页面围绕“所见即所得”设计，任何修改都会立即联动重算时间轴与预算：</p>
+
+          <div class="doc-feat-grid">
+            <div class="doc-feat-card">
+              <strong>1:1 跟手浮空拖拽</strong>
+              <p>按住任意行程卡片左侧的 <span class="doc-inline-code">⠿</span> 拖拽手柄，卡片会跟随鼠标实时浮空移动，周围卡片平滑让位；松手后全天开始时间与交通耗时自动重算。</p>
+            </div>
+            <div class="doc-feat-card">
+              <strong>右侧显式展开编辑面板</strong>
+              <p>点击卡片右上角「编辑 ⌄」展开内嵌 2×2 编辑区，可直接修改开始时间、±15 分钟调整停留时长、改单价、跨天挪动到其他日期、替换同城地点或删除。</p>
+            </div>
+            <div class="doc-feat-card">
+              <strong>单日切换与体能提示</strong>
+              <p>顶部按 <span class="doc-inline-code">D1 / D2 / D3</span> 切换每日安排，自动标注当日天气参考、体力强度与今日花费，避免某一天安排过满。</p>
+            </div>
+            <div class="doc-feat-card">
+              <strong>随时保存与云端/本地同步</strong>
+              <p>点击顶栏「保存」即可将微调后的最终版本固化至「我的行程」，后续随时可回到工作台继续修改。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 章节 06：路线沙盘、预算与导出 -->
+        <section class="doc-section" id="doc-map-budget">
+          <span class="doc-sec-kicker">06 · MAP, BUDGET &amp; EXPORT</span>
+          <h2>路线沙盘、常驻预算与悬浮工具</h2>
+          <p>行程编辑页右侧采用上下双层 Bento 看板结构，让你在调整左侧日程的同时，一目了然地掌握空间动线与花费结构：</p>
+
+          <div class="doc-feat-grid">
+            <div class="doc-feat-card">
+              <strong>右栏上方：双态路线地图</strong>
+              <p>配置高德 JS Key 时加载真实实时地图；未配置时自动渲染互动式「矢量路线沙盘」，按序号连线展示每日打卡点并支持悬浮高亮。</p>
+            </div>
+            <div class="doc-feat-card">
+              <strong>右栏下方：四类预算仪表盘</strong>
+              <p>常驻展示「门票 / 餐饮 / 交通 / 住宿」四项占比进度条与全程总计，超预算时自动给出清晰预警。</p>
+            </div>
+            <div class="doc-feat-card">
+              <strong>顶栏悬浮模态工具</strong>
+              <p>点击顶栏「预算 / 贴士 / 导出手册」会直接在当前工作区上方弹出悬浮窗口，查阅完毕按 <span class="doc-inline-code">Esc</span> 即可回到编辑状态，不丢失阅读位置。</p>
+            </div>
+            <div class="doc-feat-card">
+              <strong>一键导出打印手册</strong>
+              <p>行程手册页已针对 A4 打印排版优化，支持直接打印纸质版或通过浏览器「另存为 PDF」发给同行亲友。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 章节 07：快捷键与界面技巧 -->
+        <section class="doc-section" id="doc-shortcuts">
+          <span class="doc-sec-kicker">07 · SHORTCUTS &amp; TIPS</span>
+          <h2>快捷键与高效操作技巧</h2>
+          <p>善用以下快捷键与手势，可以让规划和编辑效率翻倍：</p>
+
+          <div class="doc-keys-list">
+            <div class="doc-key-row">
+              <span>指令舱快速发送并生成行程</span>
+              <span><span class="doc-kbd">Ctrl</span> + <span class="doc-kbd">Enter</span></span>
+            </div>
+            <div class="doc-key-row">
+              <span>在本使用文档页唤起全局搜索</span>
+              <span><span class="doc-kbd">Ctrl</span> + <span class="doc-kbd">K</span></span>
+            </div>
+            <div class="doc-key-row">
+              <span>关闭悬浮弹窗 / 搜索面板</span>
+              <span><span class="doc-kbd">Esc</span></span>
+            </div>
+            <div class="doc-key-row">
+              <span>折叠工作台侧边栏为 62px 迷你栏</span>
+              <span>点击左上角折叠图标</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 章节 08：常见问题 FAQ -->
+        <section class="doc-section" id="doc-faq">
+          <span class="doc-sec-kicker">08 · FAQ</span>
+          <h2>常见问题</h2>
+
+          <div class="doc-faq-list">
+            <div class="doc-faq-item is-open">
+              <button type="button" class="doc-faq-q" aria-expanded="true">
+                <span>为什么页面提示「规则模式」或右侧显示「矢量路线沙盘」？</span>
+                <svg class="doc-faq-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="doc-faq-a">
+                这是正常的零门槛开箱体验设计。当服务端尚未配置大模型 API Key 或高德地图 Key 时，系统会自动启用内置规则引擎与离线矢量路线沙盘，确保所有核心规划、拖拽编辑、预算核算与导出功能均可完整使用；配置好对应环境变量并重启服务后，会自动无缝升级为大模型 + 高德实时底图。
+              </div>
+            </div>
+
+            <div class="doc-faq-item">
+              <button type="button" class="doc-faq-q" aria-expanded="false">
+                <span>修改了单个景点的停留时长或价格，需要自己重新算后面的时间吗？</span>
+                <svg class="doc-faq-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="doc-faq-a">
+                完全不需要。在卡片展开区调整开始时间、±15 分钟调时长、修改单价，或拖拽调整卡片顺序后，系统会自动顺延计算后续所有景点的起止时间，并实时刷新右侧四类预算仪表盘和顶部总预算进度条。
+              </div>
+            </div>
+
+            <div class="doc-faq-item">
+              <button type="button" class="doc-faq-q" aria-expanded="false">
+                <span>深色模式在哪里切换？设置会自动记住吗？</span>
+                <svg class="doc-faq-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="doc-faq-a">
+                在官网首页顶栏、本使用文档顶栏右上角，或工作台左下角「设置 → 外观」中均可一键切换浅色 / 深色主题。你的偏好会自动保存在浏览器本地，跨页面访问均会保持一致。
+              </div>
+            </div>
+
+            <div class="doc-faq-item">
+              <button type="button" class="doc-faq-q" aria-expanded="false">
+                <span>怎么在手机上查看生成的行程或加入多人同行组？</span>
+                <svg class="doc-faq-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="doc-faq-a">
+                所有页面均已做好手机端自适应排版。多人同游建组后直接让同伴用手机扫描屏幕上的二维码（或在手机浏览器输入邀请码）即可加入填写偏好；个人行程也可以在手机浏览器直接访问或导出为 PDF 随身携带。
+              </div>
+            </div>
+          </div>
+
+          <!-- 文档底部有用反馈条 -->
+          <div class="doc-feedback">
+            <div class="doc-feedback-text">
+              <strong>这篇使用文档对你有帮助吗？</strong>
+              <span id="doc-fb-hint">你的反馈会帮助我们持续打磨产品体验。</span>
+            </div>
+            <div class="doc-feedback-btns">
+              <button type="button" class="doc-fb-btn" data-fb="yes">👍 有帮助</button>
+              <button type="button" class="doc-fb-btn" data-fb="no">💬 还可改进</button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- 右栏：本页目录（实时滚动高亮） -->
+      <aside class="doc-toc" aria-label="本页目录">
+        <div class="doc-toc-title">本页目录</div>
+        <nav class="doc-toc-list">
+          <a class="doc-toc-link is-active" href="#doc-quickstart">快速上手</a>
+          <a class="doc-toc-link" href="#doc-cities">支持城市与运行模式</a>
+          <a class="doc-toc-link" href="#doc-solo">单人出行工作台</a>
+          <a class="doc-toc-link" href="#doc-group">多人同游协同</a>
+          <a class="doc-toc-link" href="#doc-editor">拖拽排序与卡片编辑</a>
+          <a class="doc-toc-link" href="#doc-map-budget">路线沙盘、预算与导出</a>
+          <a class="doc-toc-link" href="#doc-shortcuts">快捷键与界面技巧</a>
+          <a class="doc-toc-link" href="#doc-faq">常见问题 FAQ</a>
+        </nav>
+
+        <div class="doc-toc-meta">
+          <a href="/app.html?mode=solo">→ 打开单人出行工作台</a>
+          <a href="/app.html?mode=group">→ 打开多人同游工作台</a>
+          <a href="https://gitee.com/limil123/LeisurelyWisdomStrategy" target="_blank" rel="noopener noreferrer">↗ 访问 Gitee 开源仓库</a>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Command-K 全局站内文档搜索面板 -->
+    <div class="doc-cmd-backdrop" id="doc-cmd-backdrop" role="dialog" aria-modal="true" aria-label="搜索文档">
+      <div class="doc-cmd-box">
+        <div class="doc-cmd-input-wrap">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" class="doc-cmd-input" id="doc-cmd-input" placeholder="输入关键词搜索：多人、拖拽、预算、高德、快捷键…" autocomplete="off" />
+          <span class="doc-kbd">Esc</span>
+        </div>
+        <div class="doc-cmd-results" id="doc-cmd-results"></div>
+        <div class="doc-cmd-foot">
+          <span>↑↓ 选择 · Enter 跳转</span>
+          <span>闲行智策 · Docs Search</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="/js/landing.js"></script>
+  <script src="/js/docs.js"></script>
 </body>
 </html>

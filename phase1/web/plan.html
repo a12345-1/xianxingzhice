@@ -4,33 +4,44 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>行程 · 闲行智策</title>
-  <link rel="stylesheet" href="/css/app.css" />
+  <link rel="preconnect" href="https://fonts.loli.net" crossorigin />
+  <link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@400;600&family=ZCOOL+XiaoWei&display=swap" />
+  <link rel="stylesheet" href="/css/app.css?v=5" />
 </head>
 <body class="plan-page">
-  <!-- Liquid Glass 毛玻璃顶栏 -->
+  <!-- 全宽贴边毛玻璃顶栏（与一级官网、工作台同源宣纸与深墨高级质感） -->
   <header class="plan-topbar">
     <div class="plan-topbar-inner">
-      <a class="back" href="/app.html" id="back">‹ 工作台</a>
-      <div class="plan-topbar-title">
-        <div class="title" id="title">行程</div>
-        <div class="meta" id="meta"></div>
+      <div class="plan-topbar-left">
+        <a class="saved-back-btn" href="/app.html" id="back">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          <span>工作台</span>
+        </a>
+        <span class="saved-header-sep" aria-hidden="true"></span>
+        <div class="plan-topbar-title">
+          <div class="title" id="title">行程</div>
+          <div class="meta" id="meta"></div>
+        </div>
       </div>
-      <div class="spacer"></div>
-      <nav class="plan-topbar-links" id="top-links" aria-label="行程工具">
-        <a class="btn sm ghost" id="link-budget" href="#">预算</a>
-        <a class="btn sm ghost" id="link-tips" href="#">贴士</a>
-        <a class="btn sm ghost" id="link-handbook" href="#" target="_blank">导出手册</a>
-      </nav>
-      <span class="badge" id="dirty" style="display:none">编辑中</span>
-      <button type="button" class="btn sm" id="save">保存</button>
+
+      <div class="plan-topbar-right">
+        <nav class="plan-topbar-links" id="top-links" aria-label="行程工具">
+          <button type="button" class="plan-tool-btn" id="link-budget" data-tool-tab="budget">预算</button>
+          <button type="button" class="plan-tool-btn" id="link-tips" data-tool-tab="tips">贴士</button>
+          <button type="button" class="plan-tool-btn" id="link-handbook" data-tool-tab="handbook">导出手册</button>
+        </nav>
+        <span class="badge" id="dirty" style="display:none">编辑中</span>
+        <button type="button" class="btn-send-cmd plan-save-btn" id="save">保存行程</button>
+      </div>
     </div>
   </header>
 
-  <!-- 双端工作台：PC 左栏时间轴 + 右栏实时地图；移动端全屏地图 + 底部可拖拽 Bottom Sheet -->
+  <!-- 双端工作台：PC 左栏纯粹时间轴 + 右栏 Bento 双层（上 实时路线地图 / 下 常驻预算仪表盘） -->
   <div class="plan-workbench">
-    <!-- 实时地图路线层（PC 右栏 / 移动端全屏底层） -->
-    <section class="plan-map-pane" aria-label="行程路线地图">
+    <!-- 右栏 Bento 区域（PC 右栏上下双层 / 移动端全屏地图底层） -->
+    <section class="plan-map-pane" aria-label="行程路线地图与预算概览">
       <div class="map-stage" id="map-card"></div>
+      <aside class="side-budget-card plan-right-dock" id="side" aria-label="当天预算拆解"></aside>
     </section>
 
     <!-- 可编辑时间轴抽屉（PC 左栏独立滚动 / 移动端 iOS Bottom Sheet） -->
@@ -47,7 +58,6 @@
         <div class="day-head" id="dayHead"></div>
         <div id="plan-note"></div>
         <main id="items"></main>
-        <aside class="side-budget-card" id="side"></aside>
       </div>
     </section>
   </div>
@@ -65,10 +75,29 @@
     </div>
   </div>
 
+  <!-- 悬浮工具模态弹窗（预算清单 / 出行贴士 / 行程手册，不离开当前工作区） -->
+  <div class="modal-backdrop" id="tool-modal" role="dialog" aria-modal="true" aria-labelledby="tool-modal-title">
+    <div class="tool-modal-window">
+      <div class="tool-modal-head">
+        <div class="tool-modal-head-l">
+          <h2 class="tool-modal-title" id="tool-modal-title">预算清单</h2>
+          <span class="tool-modal-sub" id="tool-modal-sub"></span>
+        </div>
+        <div class="tool-modal-tabs" id="tool-modal-tabs" role="tablist">
+          <button type="button" class="tool-mtab" data-mtab="budget" role="tab">预算</button>
+          <button type="button" class="tool-mtab" data-mtab="tips" role="tab">贴士</button>
+          <button type="button" class="tool-mtab" data-mtab="handbook" role="tab">行程手册</button>
+        </div>
+        <button type="button" class="tool-modal-close" id="tool-modal-close" aria-label="关闭弹窗">×</button>
+      </div>
+      <div class="tool-modal-body" id="tool-modal-body"></div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/js/api.js"></script>
-  <script src="/js/render.js"></script>
-  <script src="/js/map.js"></script>
-  <script src="/js/plan.js"></script>
+  <script src="/js/api.js?v=5"></script>
+  <script src="/js/render.js?v=5"></script>
+  <script src="/js/map.js?v=5"></script>
+  <script src="/js/plan.js?v=5"></script>
 </body>
 </html>

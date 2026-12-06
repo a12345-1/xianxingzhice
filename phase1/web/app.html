@@ -432,18 +432,71 @@
           </div>
         </div>
 
-        <!-- 面板 3：使用文档（内容预留为空白占位） -->
+        <!-- 面板 3：使用文档（工作台内嵌完整使用指南） -->
         <div class="settings-pane" data-spane="docs">
           <div class="spane-head">
             <h3 data-i18n="docsTitle">使用文档</h3>
-            <p data-i18n="docsSub">查阅功能说明、指令技巧与常见问题。</p>
+            <p data-i18n="docsSub">查阅单人规划、多人同游、行程编辑与常见问题说明。</p>
           </div>
 
-          <div class="docs-empty-stage" id="settings-docs-body">
-            <div class="docs-empty-ico" aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-            </div>
-            <p data-i18n="docsPlaceholder">使用文档内容待补充</p>
+          <div class="docs-guide" id="settings-docs-body">
+            <article class="docs-block">
+              <div class="docs-block-head">
+                <span class="docs-num">01</span>
+                <h4>单人出行 · 一句话快速成行</h4>
+              </div>
+              <p>在指令舱用自然语言写清想去哪、玩几天、几个人和大致预算，点击<strong>「生成行程」</strong>或按 <code>Ctrl + Enter</code> 即可自动排程。</p>
+              <div class="docs-examples">
+                <span class="docs-ex-chip">「五天四晚，成都，吃货路线，预算 2000」</span>
+                <span class="docs-ex-chip">「十一去杭州，情侣，预算 5000，不想太挤」</span>
+                <span class="docs-ex-chip">「周末两天长沙慢游，少走路」</span>
+              </div>
+              <ul class="docs-list">
+                <li><strong>自动解析与胶囊微调</strong>：输入后系统会自动回填下方「目的地 / 出发天数 / 预算」胶囊，也可随时点开胶囊手动精调。</li>
+                <li><strong>缺槽温和追问</strong>：若漏写了城市或天数，只会弹出卡片补充缺失项，不用重头再写。</li>
+              </ul>
+            </article>
+
+            <article class="docs-block">
+              <div class="docs-block-head">
+                <span class="docs-num">02</span>
+                <h4>多人同游 · 组码扫码协同偏好</h4>
+              </div>
+              <ol class="docs-list">
+                <li><strong>组长建组</strong>：从首页进入「多人同游」，选定目的地、天数、全组共用预算及组码长度（6 / 8 / 10 位），一键生成专属组码与二维码。</li>
+                <li><strong>同伴加入</strong>：将组码、邀请链接或二维码发给同伴（最多 6 人），大家无需注册即可勾选口味、节奏、体力及饮食忌口。</li>
+                <li><strong>自动折中生成</strong>：成员列表自动同步刷新，全部填好后由组长一键确认，按「最舒缓节奏 + 忌口并集」生成兼顾全员的行程。</li>
+              </ol>
+            </article>
+
+            <article class="docs-block">
+              <div class="docs-block-head">
+                <span class="docs-num">03</span>
+                <h4>行程编辑、路线沙盘与导出手册</h4>
+              </div>
+              <ul class="docs-list">
+                <li><strong>浮空拖拽排序</strong>：按住行程卡左侧 <code>⠿</code> 手柄即可上下拖放，松手后自动顺延并重算后续时间。</li>
+                <li><strong>展开精细编辑</strong>：点击卡片右侧<strong>「编辑」</strong>，可改开始时间、±15 分钟调时长、改单价、跨天挪动、替换地点或删除。</li>
+                <li><strong>地图与常驻预算</strong>：右栏上方显示实时路线地图（未配置高德 Key 时自动呈现交互式矢量路线沙盘，切天联动）；下方常驻四类预算仪表盘。</li>
+                <li><strong>悬浮工具窗</strong>：顶栏「预算 / 贴士 / 导出手册」均以悬浮弹窗展示，不离开当前编辑进度，手册支持一键打印或另存 PDF。</li>
+              </ul>
+            </article>
+
+            <article class="docs-block">
+              <div class="docs-block-head">
+                <span class="docs-num">04</span>
+                <h4>支持城市与常见问题</h4>
+              </div>
+              <ul class="docs-list">
+                <li><strong>已收录精选城市</strong>：杭州、成都、长沙、上海、北京、广州、西安、重庆（共 8 城精选景点与餐饮坐标数据）。</li>
+                <li><strong>单人 / 多人历史隔离</strong>：两个工作台左侧边栏各自独立展示「最近单人行程」与「最近同行行程」；完整列表可在「我的行程」统一管理。</li>
+                <li><strong>规则模式 vs AI 模式</strong>：未配置大模型 Key 时自动以本地规则引擎稳定运行；配置 Key 后自动启用 AI 模型理解。</li>
+              </ul>
+              <div class="docs-foot-link">
+                <span>需要查看项目接口规范或部署文档？</span>
+                <a href="https://gitee.com/limil123/LeisurelyWisdomStrategy/tree/main/docs" target="_blank" rel="noopener noreferrer">前往 Gitee 技术文档 ↗</a>
+              </div>
+            </article>
           </div>
         </div>
       </section>

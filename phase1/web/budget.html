@@ -3,22 +3,34 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>预算 · 闲行智策</title>
-  <link rel="stylesheet" href="/css/app.css" />
+  <title>预算清单 · 闲行智策</title>
+  <link rel="preconnect" href="https://fonts.loli.net" crossorigin />
+  <link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@400;600&family=ZCOOL+XiaoWei&display=swap" />
+  <link rel="stylesheet" href="/css/app.css?v=4" />
 </head>
-<body>
-<div class="wrap">
-  <header class="top">
-    <a class="back" href="#" id="back">← 回行程</a>
-    <div style="flex:1"></div>
-    <div class="sub" id="title"></div>
+<body class="agent-page sub-tool-page">
+  <header class="agent-header saved-header">
+    <div class="agent-header-left">
+      <a class="saved-back-btn" href="#" id="back">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+        <span>返回行程</span>
+      </a>
+      <span class="saved-header-sep" aria-hidden="true"></span>
+      <h1 class="saved-header-title">预算清单</h1>
+    </div>
+    <div class="agent-header-right">
+      <span class="sub-tool-meta" id="title"></span>
+    </div>
   </header>
-  <div id="budget"></div>
-  <p class="hint">金额为整数元；「标黄」表示该分类占比偏高，不代表超支。</p>
-</div>
-<div class="toast" id="toast"></div>
-<script src="/js/api.js"></script>
-<script src="/js/render.js"></script>
-<script src="/js/budget.js"></script>
+
+  <main class="sub-tool-main">
+    <div id="budget"></div>
+    <p class="sub-tool-footnote">金额为整数元；「占比偏高」仅表示该类支出权重较高，不代表必然超支。</p>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/js/api.js?v=4"></script>
+  <script src="/js/render.js?v=4"></script>
+  <script src="/js/budget.js?v=4"></script>
 </body>
 </html>
