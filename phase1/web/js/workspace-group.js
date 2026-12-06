@@ -509,6 +509,21 @@
 
 
   /* ---------------- 成员编辑（一个人录完所有人） ---------------- */
+  /* 多人页广告位：改这里就能换素材 / 关闭 */
+  const GROUP_AD_CONFIG = {
+    enabled: true,
+    bannerImg: "",        // 放一张 16:5 左右的图，例如 "/assets/ad-group.jpg"
+    tag: "推广",
+    sponsor: "合作方名称（预留）",
+    title: "多人同游 · 合作推广位",
+    sub: "景区联票 / 包车 / 民宿套餐，适合 3 人以上一起订",
+    intro: [
+      "这里给合作方留一个位置：景区联票、包车、民宿套餐、团餐等，都适合放在多人页。",
+      "换成真实素材时，把图片放进 web/assets/，在 GROUP_AD_CONFIG 里填 bannerImg 与文案即可。",
+    ],
+    externalUrl: "",
+  };
+
   const M_TASTES = ["辣", "清淡", "甜", "海鲜", "素食"];
   const M_PACES = [["relaxed", "慢"], ["balanced", "正常"], ["packed", "紧凑"]];
   const M_MOBILITY = [["normal", "能走"], ["less_walk", "少走"], ["with_elder", "带长辈"], ["with_kid", "带小孩"]];
@@ -569,6 +584,70 @@
       </div>`;
   }
 
+  function adBlock() {
+    const cfg = GROUP_AD_CONFIG;
+    if (!cfg || !cfg.enabled) return "";
+    const img = cfg.bannerImg
+      ? `<img src="${cfg.bannerImg}" alt="${cfg.title}" />`
+      : `<div class="grp-ad-ph"><span>${cfg.title}</span><em>${cfg.sub || ""}</em></div>`;
+    return `
+      <div class="grp-ad" id="grp-ad">
+        <div class="grp-ad-tag">${cfg.tag || "推广"}</div>
+        <button class="grp-ad-close" id="grp-ad-close" title="关闭">×</button>
+        <div class="grp-ad-media" id="grp-ad-open">${img}</div>
+        <div class="grp-ad-foot">
+          <span class="grp-ad-name">${cfg.title}</span>
+          <button class="grp-ad-more" id="grp-ad-more">了解详情</button>
+        </div>
+      </div>`;
+  }
+
+  function bindAd() {
+    const close = $("grp-ad-close");
+    if (close) close.onclick = () => {
+      const el = $("grp-ad");
+      if (el) el.remove();
+      localStorage.setItem("xxzc_grp_ad_closed", "1");
+    };
+    const open = $("grp-ad-open");
+    const more = $("grp-ad-more");
+    const go = () => showAdDetail();
+    if (open) open.onclick = go;
+    if (more) more.onclick = go;
+  }
+
+  function showAdDetail() {
+    const cfg = GROUP_AD_CONFIG;
+    if (cfg.externalUrl) {
+      window.open(cfg.externalUrl, "_blank", "noopener");
+      return;
+    }
+    let mask = $("grp-ad-mask");
+    if (!mask) {
+      mask = document.createElement("div");
+      mask.id = "grp-ad-mask";
+      mask.className = "grp-ad-mask";
+      document.body.appendChild(mask);
+    }
+    mask.innerHTML = `
+      <div class="grp-ad-dialog">
+        <div class="grp-ad-dialog-head">
+          <span class="grp-ad-tag">${cfg.tag || "推广"}</span>
+          <button class="grp-ad-close" id="grp-ad-dclose">×</button>
+        </div>
+        <h3>${cfg.title}</h3>
+        <p class="grp-ad-sponsor">${cfg.sponsor || ""}</p>
+        ${(cfg.intro || []).map((t) => `<p class="grp-ad-p">${t}</p>`).join("")}
+        <p class="grp-ad-note">广告内容由合作方提供，不影响行程推荐结果。</p>
+      </div>`;
+    mask.classList.add("on");
+    const dc = $("grp-ad-dclose");
+    if (dc) dc.onclick = () => mask.classList.remove("on");
+    mask.onclick = (e) => {
+      if (e.target === mask) mask.classList.remove("on");
+    };
+  }
+
   function renderMembers() {
     const box = $("group-stage");
     if (!box) return;
@@ -589,6 +668,8 @@
           <input id="grp-mbudget" type="number" min="0" step="100" value="${localStorage.getItem("xxzc_grp_budget") || ""}" placeholder="全组共用，留空不限" />
         </div>
 
+        ${localStorage.getItem("xxzc_grp_ad_closed") ? "" : adBlock()}
+
         <div class="grp-members">${MEMBERS_LIST.map(memberCard).join("")}</div>
 
         <div class="grp-mactions">
@@ -599,6 +680,7 @@
       </div>`;
 
     bindMembers();
+    bindAd();
   }
 
   function bindMembers() {

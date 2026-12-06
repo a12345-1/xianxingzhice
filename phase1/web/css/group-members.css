@@ -37,7 +37,57 @@
 /* 兼容旧样式名（模板里仍在用 .chip.on） */
 .grp-mchips .chip.on { background: var(--brand, #2f6bd8); color: #fff; border-color: var(--brand, #2f6bd8); }
 
+/* 多人页广告位 */
+.grp-ad {
+  position: relative; margin: 4px 0 16px; border-radius: 14px; overflow: hidden;
+  border: 1px solid var(--line, #e3e7ee); background: #fff;
+}
+.grp-ad-media { cursor: pointer; }
+.grp-ad-media img { display: block; width: 100%; height: auto; }
+.grp-ad-ph {
+  height: 132px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 6px; text-align: center; padding: 0 20px;
+  background: linear-gradient(120deg, #e8f1ff 0%, #eef7f2 55%, #f4f1ff 100%);
+}
+.grp-ad-ph span { font-size: 15px; font-weight: 600; color: #2b3a55; }
+.grp-ad-ph em { font-size: 12.5px; color: #6b7485; font-style: normal; }
+.grp-ad-tag {
+  position: absolute; left: 10px; top: 10px; z-index: 2;
+  background: rgba(29, 36, 51, .72); color: #fff; font-size: 11px;
+  padding: 2px 7px; border-radius: 6px; letter-spacing: .04em;
+}
+.grp-ad-close {
+  position: absolute; right: 8px; top: 8px; z-index: 2;
+  width: 22px; height: 22px; border-radius: 50%; border: none; cursor: pointer;
+  background: rgba(29, 36, 51, .5); color: #fff; line-height: 1; font-size: 13px;
+}
+.grp-ad-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line, #e3e7ee);
+}
+.grp-ad-name { font-size: 13px; color: #2b3a55; }
+.grp-ad-more {
+  border: 1px solid var(--line, #e3e7ee); background: #fff; cursor: pointer;
+  font-size: 12.5px; padding: 5px 12px; border-radius: 8px; color: #2f6bd8;
+}
+.grp-ad-mask {
+  position: fixed; inset: 0; background: rgba(15, 20, 30, .45); z-index: 60;
+  display: none; align-items: center; justify-content: center; padding: 20px;
+}
+.grp-ad-mask.on { display: flex; }
+.grp-ad-dialog {
+  position: relative; width: min(520px, 100%); background: #fff; border-radius: 16px;
+  padding: 20px 22px; box-shadow: 0 18px 50px rgba(0, 0, 0, .22);
+}
+.grp-ad-dialog-head { display: flex; align-items: center; justify-content: space-between; }
+.grp-ad-dialog-head .grp-ad-tag { position: static; }
+.grp-ad-dialog h3 { margin: 10px 0 4px; font-size: 17px; }
+.grp-ad-sponsor { margin: 0 0 12px; font-size: 12.5px; color: #6b7485; }
+.grp-ad-p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.75; color: #39445c; }
+.grp-ad-note { margin: 14px 0 0; font-size: 12px; color: #8a93a5; }
+
 @media (max-width: 640px) {
   .grp-mline, .grp-mrow { align-items: flex-start; }
   .grp-mlabel { min-width: 52px; }
+  .grp-ad-ph { height: 108px; }
 }
