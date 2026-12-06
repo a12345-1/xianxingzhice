@@ -7,8 +7,8 @@
   <!-- 站酷小薇体（ZCOOL XiaoWei）与思源宋体（Noto Serif SC）均为 SIL OFL 1.1 开源免费商用字体 -->
   <link rel="preconnect" href="https://fonts.loli.net" crossorigin />
   <link rel="stylesheet" href="https://fonts.loli.net/css2?family=ZCOOL+XiaoWei&family=Noto+Serif+SC:wght@400;500;600&display=swap" />
-  <link rel="stylesheet" href="/css/app.css" />
-  <link rel="stylesheet" href="/css/group-members.css" />
+  <link rel="stylesheet" href="/css/app.css?v=8" />
+  <link rel="stylesheet" href="/css/group-members.css?v=2" />
 </head>
 <body class="agent-page">
   <!-- 全宽贴边毛玻璃吸顶导航栏（Logo 在左，折叠按钮在 Logo 右侧，永不聚拢） -->
@@ -461,12 +461,12 @@
             <article class="docs-block">
               <div class="docs-block-head">
                 <span class="docs-num">02</span>
-                <h4>多人同游 · 组码扫码协同偏好</h4>
+                <h4>多人同游 · 一次录完全员偏好</h4>
               </div>
               <ol class="docs-list">
-                <li><strong>组长建组</strong>：从首页进入「多人同游」，选定目的地、天数、全组共用预算及组码长度（6 / 8 / 10 位），一键生成专属组码与二维码。</li>
-                <li><strong>同伴加入</strong>：将组码、邀请链接或二维码发给同伴（最多 6 人），大家无需注册即可勾选口味、节奏、体力及饮食忌口。</li>
-                <li><strong>自动折中生成</strong>：成员列表自动同步刷新，全部填好后由组长一键确认，按「最舒缓节奏 + 忌口并集」生成兼顾全员的行程。</li>
+                <li><strong>免建组直接录入</strong>：选好目的地、天数与全组共用预算，在同一个表单里点「+ 加一位成员」逐张卡片填写口味、运动量（节奏/体力）、想看类型与饮食忌口，可随时移除，互不干扰。</li>
+                <li><strong>可解释折中规则</strong>：节奏取最慢、任一人少走或带老幼即全组少走、忌口取并集、口味与想看取票数前二；实时预览折中结果，点一次即可生成。</li>
+                <li><strong>全组共用自动折算</strong>：门票、餐饮、公交按人数算，住宿按 2 人一间房、打车按 4 人一辆车自动折算进全组预算。</li>
               </ol>
             </article>
 
@@ -479,7 +479,7 @@
                 <li><strong>浮空拖拽排序</strong>：按住行程卡左侧 <code>⠿</code> 手柄即可上下拖放，松手后自动顺延并重算后续时间。</li>
                 <li><strong>展开精细编辑</strong>：点击卡片右侧<strong>「编辑」</strong>，可改开始时间、±15 分钟调时长、改单价、跨天挪动、替换地点或删除。</li>
                 <li><strong>地图与常驻预算</strong>：右栏上方显示实时路线地图（未配置高德 Key 时自动呈现交互式矢量路线沙盘，切天联动）；下方常驻四类预算仪表盘。</li>
-                <li><strong>悬浮工具窗</strong>：顶栏「预算 / 贴士 / 导出手册」均以悬浮弹窗展示，不离开当前编辑进度，手册支持一键打印或另存 PDF。</li>
+                <li><strong>悬浮工具窗与高清导出</strong>：顶栏「预算 / 贴士 / 导出手册」均以悬浮弹窗展示；行程手册每页附当日专属路线图与实用贴士，支持 A4 打印 / 另存 PDF 及一键导出高清长图 PNG。</li>
               </ul>
             </article>
 
@@ -490,7 +490,7 @@
               </div>
               <ul class="docs-list">
                 <li><strong>已收录精选城市</strong>：杭州、成都、长沙、上海、北京、广州、西安、重庆（共 8 城精选景点与餐饮坐标数据）。</li>
-                <li><strong>单人 / 多人历史隔离</strong>：两个工作台左侧边栏各自独立展示「最近单人行程」与「最近同行行程」；完整列表可在「我的行程」统一管理。</li>
+                <li><strong>单人 / 多人统一历史</strong>：左侧边栏统一展示「最近行程」，多人行程会带有专属「多人偏好✦」标记以便快速区分；点击返回时自动回到对应工作台。</li>
                 <li><strong>规则模式 vs AI 模式</strong>：未配置大模型 Key 时自动以本地规则引擎稳定运行；配置 Key 后自动启用 AI 模型理解。</li>
               </ul>
               <div class="docs-foot-link">
@@ -583,8 +583,8 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/js/api.js"></script>
-  <script src="/js/index.js"></script>
-  <script src="/js/workspace-group.js"></script>
+  <script src="/js/api.js?v=6"></script>
+  <script src="/js/index.js?v=7"></script>
+  <script src="/js/workspace-group.js?v=5"></script>
 </body>
 </html>

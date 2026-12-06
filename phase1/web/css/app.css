@@ -5732,10 +5732,31 @@ html[data-theme="dark"] .sub-tool-meta { background: rgba(255, 255, 255, 0.07); 
 }
 .tool-modal-close:hover { background: #E2E8F0; color: #0F172A; }
 
+.tool-modal-window.is-handbook {
+  width: min(920px, 100%);
+  height: min(88dvh, 800px);
+  max-height: min(88dvh, 800px);
+}
 .tool-modal-body {
   flex: 1 1 auto;
   overflow-y: auto;
   padding: 20px 22px 24px;
+}
+.tool-modal-body.is-handbook {
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 20px 18px;
+  min-height: 0;
+}
+.tool-modal-body.is-handbook .tm-handbook-bar {
+  flex: 0 0 auto;
+  margin-bottom: 12px;
+}
+.tool-modal-body.is-handbook .tm-handbook-frame {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100% !important;
 }
 .tm-budget-hero {
   display: flex;
@@ -5872,11 +5893,75 @@ html[data-theme="dark"] .sub-tool-meta { background: rgba(255, 255, 255, 0.07); 
 .tm-hb-ops { display: flex; align-items: center; gap: 8px; }
 .tm-handbook-frame {
   width: 100%;
-  height: 520px;
+  height: min(68vh, 660px);
   border: 1px solid rgba(15, 23, 42, 0.08);
   border-radius: 14px;
-  background: #F6F8FB;
+  background: #F4F5F7;
 }
+
+/* 行程页顶部：多人同行偏好折中结果摘要卡 */
+.grp-plan-card {
+  margin-bottom: 10px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: rgba(15, 118, 110, 0.06);
+  border: 1px solid rgba(15, 118, 110, 0.18);
+}
+.grp-plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.grp-plan-badge {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0F766E;
+}
+.grp-plan-names { font-size: 12px; color: #475569; }
+.grp-plan-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.grp-plan-pills span {
+  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 118, 110, 0.16);
+  color: #1E293B;
+}
+.grp-plan-details { margin-top: 9px; font-size: 12px; color: #475569; }
+.grp-plan-details summary { cursor: pointer; font-weight: 600; color: #0F766E; user-select: none; }
+.grp-plan-mlist { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+.grp-plan-mrow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+}
+.grp-plan-mrow b { color: #0F172A; flex: none; }
+html[data-theme="dark"] .grp-plan-card {
+  background: rgba(45, 212, 191, 0.08);
+  border-color: rgba(45, 212, 191, 0.22);
+}
+html[data-theme="dark"] .grp-plan-badge,
+html[data-theme="dark"] .grp-plan-details summary { color: #5EEAD4; }
+html[data-theme="dark"] .grp-plan-names,
+html[data-theme="dark"] .grp-plan-details { color: #CBD5E1; }
+html[data-theme="dark"] .grp-plan-pills span,
+html[data-theme="dark"] .grp-plan-mrow {
+  background: #1C1C22;
+  border-color: rgba(255, 255, 255, 0.10);
+  color: #E4E4E7;
+}
+html[data-theme="dark"] .grp-plan-mrow b { color: #FFFFFF; }
 
 /* 深色模式适配 */
 html[data-theme="dark"] .plan-page .day-head .big,
@@ -6023,3 +6108,453 @@ html[data-theme="dark"] .docs-ex-chip {
 html[data-theme="dark"] .docs-num { background: rgba(45, 212, 191, 0.14); color: #5EEAD4; }
 html[data-theme="dark"] .docs-foot-link { border-top-color: rgba(255, 255, 255, 0.08); }
 html[data-theme="dark"] .docs-foot-link a { color: #5EEAD4; }
+
+/* ==========================================================================
+   统一侧边栏「多人偏好✦」标识 · 行程卡偏好归因 · 地点间交通方式内联编辑器 · 路线沙盘交通胶囊
+   ========================================================================== */
+
+/* 1. 左侧边栏统一最近行程：多人行程专属青黛小徽章 */
+.sidebar-trip-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.sidebar-trip-title-row .sidebar-trip-title {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.sidebar-trip-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  color: #0F766E;
+  background: rgba(15, 118, 110, 0.10);
+  border: 1px solid rgba(15, 118, 110, 0.22);
+  white-space: nowrap;
+}
+.sidebar-trip-ico.is-group {
+  background: rgba(15, 118, 110, 0.12);
+  color: #0F766E;
+  border: 1px solid rgba(15, 118, 110, 0.22);
+}
+
+/* 2. 行程详情页顶栏 & 站点卡片上的多人偏好归因小标 */
+.meta-group-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 7px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #0F766E;
+  background: rgba(15, 118, 110, 0.10);
+  border: 1px solid rgba(15, 118, 110, 0.24);
+  vertical-align: middle;
+}
+.group-match-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.gm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #0F766E;
+  background: rgba(15, 118, 110, 0.08);
+  border: 1px solid rgba(15, 118, 110, 0.18);
+}
+
+/* 3. 地点与地点之间空白处的轻量级交通连接条 + Apple Segmented 悬浮微调卡（非卡片、不可拖拽） */
+@keyframes legPopIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.leg-connector {
+  position: relative;
+  margin: 0;
+  padding: 2px 0 2px 54px;
+  user-select: none;
+  transition: opacity 0.16s ease, max-height 0.16s ease;
+}
+#items.is-dragging-list .leg-connector {
+  opacity: 0;
+  pointer-events: none;
+  max-height: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+}
+.leg-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+}
+.leg-rail {
+  position: absolute;
+  left: -20px;
+  top: -8px;
+  bottom: -8px;
+  width: 1px;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(15, 118, 110, 0.34) 0px,
+    rgba(15, 118, 110, 0.34) 3px,
+    transparent 3px,
+    transparent 6px
+  );
+  pointer-events: none;
+}
+.leg-rail::after {
+  content: "";
+  position: absolute;
+  left: -2.5px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: #FAF9F6;
+  border: 1.5px solid rgba(15, 118, 110, 0.45);
+}
+.leg-connector.is-open .leg-rail::after {
+  background: #0F766E;
+  border-color: #0F766E;
+}
+
+.leg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(24, 24, 27, 0.08);
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #52525B;
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+.leg-pill:hover,
+.leg-connector.is-open .leg-pill {
+  background: #FFFFFF;
+  border-color: rgba(15, 118, 110, 0.28);
+  color: #18181B;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+}
+.leg-pill.is-custom {
+  background: rgba(15, 118, 110, 0.07);
+  border-color: rgba(15, 118, 110, 0.28);
+  color: #0F766E;
+}
+.leg-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #0F766E;
+}
+.leg-mode-name {
+  font-weight: 600;
+  color: #18181B;
+}
+.leg-pill.is-custom .leg-mode-name {
+  color: #0F766E;
+}
+.leg-sep {
+  width: 1px;
+  height: 10px;
+  background: rgba(24, 24, 27, 0.12);
+}
+.leg-txt {
+  color: #71717A;
+}
+.leg-edited-dot {
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 600;
+  background: rgba(15, 118, 110, 0.12);
+  color: #0F766E;
+}
+.leg-chevron {
+  color: #A1A1AA;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s ease;
+}
+.leg-pill:hover .leg-chevron {
+  color: #0F766E;
+}
+.leg-connector.is-open .leg-chevron {
+  transform: rotate(180deg);
+  color: #0F766E;
+}
+
+/* 展开态：Apple HIG 毛玻璃分段控制器卡片 */
+.leg-editor {
+  margin: 8px 0 4px -54px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.96);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  backdrop-filter: saturate(180%) blur(18px);
+  border: 1px solid rgba(24, 24, 27, 0.08);
+  box-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.11), 0 2px 6px rgba(15, 23, 42, 0.04);
+  animation: legPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.leg-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.leg-route-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #3F3F46;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.leg-route-title svg {
+  flex: 0 0 auto;
+  color: #A1A1AA;
+}
+.leg-route-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #0F766E;
+  flex: 0 0 auto;
+}
+.leg-editor-hint {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: #A1A1AA;
+}
+.leg-reset-btn {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: #0F766E;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+  transition: background 0.15s ease;
+}
+.leg-reset-btn:hover {
+  background: rgba(15, 118, 110, 0.08);
+}
+
+/* 6 格苹果分段槽 */
+.leg-seg-track {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #F3F2ED;
+}
+.leg-seg-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 7px 2px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: #52525B;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+}
+.leg-seg-btn:hover {
+  color: #18181B;
+  background: rgba(255, 255, 255, 0.55);
+}
+.leg-seg-btn:active {
+  transform: scale(0.96);
+}
+.leg-seg-btn.on {
+  background: #FFFFFF;
+  color: #0F766E;
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.10), 0 0 0 0.5px rgba(15, 118, 110, 0.16);
+}
+
+/* 底部紧凑参数微调行 */
+.leg-custom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(24, 24, 27, 0.06);
+}
+.leg-metrics-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.leg-metric-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: #F5F4F0;
+  border: 1px solid transparent;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.leg-metric-pill:focus-within {
+  background: #FFFFFF;
+  border-color: rgba(15, 118, 110, 0.45);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.08);
+}
+.leg-mk {
+  font-size: 11px;
+  color: #71717A;
+  font-weight: 500;
+}
+.leg-mu {
+  font-size: 11px;
+  color: #A1A1AA;
+}
+.leg-metric-pill input {
+  width: 42px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #18181B;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  padding: 0;
+}
+.leg-metric-pill input::-webkit-outer-spin-button,
+.leg-metric-pill input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.leg-save-btn {
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 9px;
+  border: none;
+  background: #18181B;
+  color: #FFFFFF;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+.leg-save-btn:hover { background: #0F766E; }
+.leg-save-btn:active { transform: scale(0.97); }
+
+/* 4. 矢量路线沙盘上的两地交通胶囊 */
+.vec-leg-pill-bg {
+  fill: rgba(252, 251, 248, 0.94);
+  filter: drop-shadow(0 2px 5px rgba(15, 23, 42, 0.10));
+}
+.vec-leg-pill-txt {
+  font-size: 10.5px;
+  font-weight: 650;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.vec-leg-badge:hover .vec-leg-pill-bg {
+  fill: #FFFFFF;
+}
+
+/* Dark Mode 适配 */
+html[data-theme="dark"] .sidebar-trip-badge,
+html[data-theme="dark"] .meta-group-badge,
+html[data-theme="dark"] .gm-pill {
+  color: #5EEAD4;
+  background: rgba(45, 212, 191, 0.14);
+  border-color: rgba(45, 212, 191, 0.28);
+}
+html[data-theme="dark"] .sidebar-trip-ico.is-group {
+  background: rgba(45, 212, 191, 0.16);
+  color: #5EEAD4;
+  border-color: rgba(45, 212, 191, 0.30);
+}
+html[data-theme="dark"] .leg-rail::after {
+  background: #18181B;
+  border-color: rgba(45, 212, 191, 0.45);
+}
+html[data-theme="dark"] .leg-pill {
+  background: rgba(30, 32, 38, 0.88);
+  border-color: rgba(255, 255, 255, 0.10);
+  color: #CBD5E1;
+}
+html[data-theme="dark"] .leg-mode-name { color: #F4F4F5; }
+html[data-theme="dark"] .leg-ico { color: #5EEAD4; }
+html[data-theme="dark"] .leg-sep { background: rgba(255, 255, 255, 0.14); }
+html[data-theme="dark"] .leg-txt { color: #A1A1AA; }
+html[data-theme="dark"] .leg-pill:hover,
+html[data-theme="dark"] .leg-connector.is-open .leg-pill,
+html[data-theme="dark"] .leg-pill.is-custom {
+  background: rgba(45, 212, 191, 0.12);
+  border-color: rgba(45, 212, 191, 0.34);
+  color: #5EEAD4;
+}
+html[data-theme="dark"] .leg-editor {
+  background: rgba(24, 25, 30, 0.96);
+  border-color: rgba(255, 255, 255, 0.10);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
+}
+html[data-theme="dark"] .leg-route-title { color: #E4E4E7; }
+html[data-theme="dark"] .leg-route-dot { background: #2DD4BF; }
+html[data-theme="dark"] .leg-seg-track { background: #141519; }
+html[data-theme="dark"] .leg-seg-btn { color: #A1A1AA; }
+html[data-theme="dark"] .leg-seg-btn:hover { color: #F4F4F5; background: rgba(255, 255, 255, 0.05); }
+html[data-theme="dark"] .leg-seg-btn.on {
+  background: #24262E;
+  color: #5EEAD4;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.32), 0 0 0 0.5px rgba(45, 212, 191, 0.28);
+}
+html[data-theme="dark"] .leg-custom-row { border-top-color: rgba(255, 255, 255, 0.08); }
+html[data-theme="dark"] .leg-metric-pill { background: #1E2026; }
+html[data-theme="dark"] .leg-metric-pill:focus-within {
+  background: #252830;
+  border-color: rgba(45, 212, 191, 0.45);
+}
+html[data-theme="dark"] .leg-metric-pill input { color: #F4F4F5; }
+html[data-theme="dark"] .leg-save-btn { background: #0F766E; }
+html[data-theme="dark"] .vec-leg-pill-bg {
+  fill: rgba(24, 26, 32, 0.94);
+}

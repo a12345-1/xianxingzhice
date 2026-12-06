@@ -6,8 +6,8 @@
   <title>闲行智策 · AI 智能旅行规划助手</title>
   <link rel="preconnect" href="https://fonts.loli.net" crossorigin />
   <link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@400;600&family=ZCOOL+XiaoWei&display=swap" />
-  <link rel="stylesheet" href="/css/landing.css" />
-  <link rel="stylesheet" href="/css/docs.css" />
+  <link rel="stylesheet" href="/css/landing.css?v=6" />
+  <link rel="stylesheet" href="/css/docs.css?v=2" />
   <script>
     if (new URLSearchParams(location.search).get("view") === "docs") {
       document.documentElement.classList.add("is-docs-mode");
@@ -23,7 +23,7 @@
       <a class="lp-brand" href="/" aria-label="闲行智策首页">
         <span class="lp-brand-mark" aria-hidden="true">闲</span>
         <span>闲行智策</span>
-        <span class="lp-brand-en">Leisurely Wisdom</span>
+        <span class="lp-brand-en">WanderWise</span>
       </a>
 
       <nav class="lp-nav" aria-label="主导航">
@@ -169,9 +169,12 @@
     </div>
 
     <div class="lp-hero-inner">
-      <div class="lp-eyebrow">
-        <span class="lp-eyebrow-dot" aria-hidden="true"></span>
-        <span>新一代 AI 旅行规划引擎 · 开源可部署</span>
+      <div class="lp-brand-en-hero" aria-label="Project English Name">
+        <span class="lp-en-rule" aria-hidden="true"></span>
+        <span class="lp-en-word">WANDERWISE</span>
+        <span class="lp-en-dot" aria-hidden="true"></span>
+        <span class="lp-en-sub">AI TRAVEL ATLAS</span>
+        <span class="lp-en-rule" aria-hidden="true"></span>
       </div>
 
       <h1 class="lp-title" id="lp-hero-title" aria-label="闲行智策">
@@ -214,9 +217,13 @@
       </div>
     </div>
 
-    <a class="lp-scroll-cue" href="#features">
-      <span>向下探索</span>
-      <span class="lp-scroll-line" aria-hidden="true"></span>
+    <a class="lp-scroll-cue" href="#features" aria-label="向下探索核心能力">
+      <span class="lp-scroll-mouse" aria-hidden="true"><i></i></span>
+      <span class="lp-scroll-label">向下探索</span>
+      <span class="lp-scroll-chevrons" aria-hidden="true">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </span>
     </a>
   </section>
 
@@ -393,29 +400,29 @@
             </div>
             <div class="lp-mock-body">
               <div class="mock-group-head">
-                <span style="font-size:12px;color:var(--lp-muted)">专属邀请组码</span>
-                <span class="mock-gcode">YR9PWHHY</span>
+                <span style="font-size:12px;color:var(--lp-muted)">3 人同行 · 全组共用预算</span>
+                <span class="mock-gcode">¥2200</span>
               </div>
               <div class="mock-members">
-                <div class="mock-member"><b>小夏 · 组长</b><span>嗜辣 · 紧凑节奏</span></div>
-                <div class="mock-member"><b>小马</b><span>清淡 · 少走路</span></div>
-                <div class="mock-member"><b>阿林</b><span>不吃香菜 · 慢一点</span></div>
+                <div class="mock-member"><b>小夏</b><span>嗜辣 · 紧凑 · 自然</span></div>
+                <div class="mock-member"><b>小马</b><span>嗜辣 · 正常 · 夜景</span></div>
+                <div class="mock-member"><b>小张</b><span>清淡 · 带长辈 · 忌香菜</span></div>
               </div>
-              <div class="mock-merge-bar">✓ 智能折中方案：慢节奏 · 忌口并集 · 兼顾川味与清淡</div>
+              <div class="mock-merge-bar">✓ 智能折中：慢节奏 · 少走路 · 忌口并集 · 兼顾辣与清淡</div>
             </div>
           </div>
         </div>
 
         <div class="lp-f-copy">
-          <div class="lp-f-idx">03 · GROUP COLLABORATION</div>
+          <div class="lp-f-idx">03 · GROUP PREFERENCE MERGE</div>
           <h3>多人同游，众口不再难调<span class="lp-f-cursor"></span></h3>
           <p>
-            组长一键创建同行组，生成专属组码与手机二维码发进群聊。每位伙伴无需注册即可勾选口味、步速、带长辈/小孩与忌口，系统按「最舒缓节奏 + 忌口并集」自动协调出一份大家都满意的行程。
+            无需建组发码、无需干等同伴填写。在一个表单里逐张卡片录入每位成员的口味、运动量、想看类型与饮食忌口，系统按「最慢节奏 + 忌口并集 + 口味与想看票数前二」一次排出大家都点头的行程。
           </p>
           <div class="lp-f-tags">
-            <span class="lp-f-tag">6/8/10 位组码</span>
-            <span class="lp-f-tag">手机扫码加入</span>
-            <span class="lp-f-tag">偏好自动折中</span>
+            <span class="lp-f-tag">单表单一次录全员</span>
+            <span class="lp-f-tag">独立成员偏好卡</span>
+            <span class="lp-f-tag">可解释自动折中</span>
           </div>
         </div>
       </article>
@@ -504,7 +511,7 @@
         <div>
           <span class="lp-mode-badge">模式 02 · 好友 / 团建 / 多人同行</span>
           <h3>多人同游</h3>
-          <p>一键建组生成专属组码与二维码，邀请最多 6 位同伴填写口味、步速与忌口，由组长统一汇总，自动生成兼顾全员的折中好行程。</p>
+          <p>无需建组发码，在同一页面逐位添加成员卡片，录入各自口味、步速、想看与忌口，按可解释折中规则点一次即可生成全员满意的好行程。</p>
         </div>
         <div class="lp-mode-action">进入多人同游工作台 <span>↗</span></div>
       </a>
@@ -668,8 +675,8 @@
                 </span>
                 <span class="doc-entry-arrow">↗</span>
               </div>
-              <strong>多人同游协作室</strong>
-              <span>一键生成组码与二维码，汇总同伴口味与忌口自动折中排期。</span>
+              <strong>多人同游工作台</strong>
+              <span>在同一表单逐卡录入每位成员的口味、步速、想看与忌口，一键折中生成。</span>
             </a>
           </div>
         </div>
@@ -803,35 +810,27 @@
           </div>
         </section>
 
-        <!-- 章节 04：多人同游协同 -->
+        <!-- 章节 04：多人同游 -->
         <section class="doc-section" id="doc-group">
-          <span class="doc-sec-kicker">04 · GROUP COLLABORATION</span>
-          <h2>多人同游 · 组码扫码协同决策</h2>
-          <p>多人结伴出行最容易在“吃什么、走多快、住哪里”上反复拉扯。多人同游模式将决策流程拆分为三个无痛环节：</p>
+          <span class="doc-sec-kicker">04 · GROUP TRIP</span>
+          <h2>多人同游 · 一次录完全员偏好</h2>
+          <p>不需要建组、不需要发组码、不需要等同伴自己填。一个人在同一个表单里逐张卡片录完所有成员的四类偏好，点一次即可按透明可解释规则自动折中生成：</p>
 
           <div class="doc-stepper">
             <div class="doc-step">
               <span class="doc-step-num">1</span>
-              <h4>组长建组并生成组码</h4>
-              <p>进入多人工作台，选好目的地城市、出行天数、全组共用预算，并可自由选择组码长度（6 位 / 8 位 / 10 位）。建组成功后立即获得专属组码与手机扫码二维码。</p>
+              <h4>设定目的地、天数与全组共用预算</h4>
+              <p>全组共用一个总预算，系统按总人数自动折算费用：门票/餐饮/公交按人头计算，住宿按 2 人一间房，打车按 4 人一辆车。</p>
             </div>
             <div class="doc-step">
               <span class="doc-step-num">2</span>
-              <h4>同伴扫码或输码提交偏好</h4>
-              <p>最多支持 6 位成员加入同一同行组。每位伙伴在手机或电脑上独立勾选自己的口味偏好（如爱吃辣、偏清淡）、游览节奏、步行耐受度与饮食忌口。</p>
+              <h4>逐张卡片录入每位成员偏好</h4>
+              <p>点击「+ 加一位成员」可随时新增或移除成员，每人一张独立卡片互不干扰，填写口味、运动量（节奏 + 体力）、想看风景类型与饮食忌口，自动记忆刷新不丢。</p>
             </div>
             <div class="doc-step">
               <span class="doc-step-num">3</span>
-              <h4>一键汇总生成折中方案</h4>
-              <p>组长端实时同步已加入的成员列表与偏好标签。全员到齐后点击「开始生成行程」，引擎会自动采用<strong>最舒缓的步速标准 + 全员忌口并集</strong>，兼顾每一位同行人的体验。</p>
-            </div>
-          </div>
-
-          <div class="doc-callout is-warn">
-            <svg class="doc-callout-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            <div class="doc-callout-body">
-              <strong>关于组长权限</strong>
-              <p>为防止多人误操作覆盖方案，只有建组的组长可以点击「开始生成行程」；同伴可随时刷新查看最终生成的共享行程。</p>
+              <h4>实时预览折中结果，一键生成</h4>
+              <p>引擎遵循<strong>节奏取最慢、任一人少走/带老幼即全组少走、忌口取并集、口味与想看取票数前二</strong>原则生成行程，并在行程页与导出手册中展示完整折中摘要。</p>
             </div>
           </div>
         </section>
@@ -956,7 +955,7 @@
                 <svg class="doc-faq-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
               </button>
               <div class="doc-faq-a">
-                所有页面均已做好手机端自适应排版。多人同游建组后直接让同伴用手机扫描屏幕上的二维码（或在手机浏览器输入邀请码）即可加入填写偏好；个人行程也可以在手机浏览器直接访问或导出为 PDF 随身携带。
+                所有页面均已做好手机端自适应排版。无论单人还是多人行程，均可直接在手机浏览器浏览编辑，或在行程手册页一键导出高清长图 PNG / 另存为 PDF 随身携带发给同行亲友。
               </div>
             </div>
           </div>
@@ -1014,7 +1013,7 @@
     </div>
   </div>
 
-  <script src="/js/landing.js"></script>
-  <script src="/js/docs.js"></script>
+  <script src="/js/landing.js?v=8"></script>
+  <script src="/js/docs.js?v=2"></script>
 </body>
 </html>

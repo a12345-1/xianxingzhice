@@ -37,7 +37,7 @@ def extract_json(text: str):
     return None
 
 
-def complete_json(system: str, user: str, model: str = None):
+def complete_json(system: str, user: str, model: str = None, timeout: float = None):
     """调模型并解析 JSON；任何异常都返回 None，由调用方走本地规则。"""
     if not available():
         return None
@@ -55,7 +55,7 @@ def complete_json(system: str, user: str, model: str = None):
             headers={"Authorization": f"Bearer {LLM_API_KEY}",
                      "Content-Type": "application/json"},
             json=payload,
-            timeout=TIMEOUT,
+            timeout=float(timeout) if timeout else TIMEOUT,
         )
         r.raise_for_status()
         content = r.json()["choices"][0]["message"]["content"]

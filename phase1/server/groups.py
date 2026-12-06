@@ -113,7 +113,8 @@ def merge_prefs(group):
 
     avoid = []
     for p in prefs:
-        for a in p.get("avoid_foods") or []:
+        raw_avoid = list(p.get("avoid_foods") or []) + list(p.get("avoid") or [])
+        for a in raw_avoid:
             a = (a or "").strip()
             if a and a not in avoid:
                 avoid.append(a)

@@ -1,6 +1,6 @@
 /* 渲染工具：行程 / 预算 / 贴士，字段严格取自接口响应 */
 const TYPE_LABEL = { spot: "景点", food: "餐饮", hotel: "住宿", transport: "交通", rest: "休息" };
-const MODE_LABEL = { walk: "步行", bus: "公交", taxi: "打车", train: "地铁" };
+const MODE_LABEL = { walk: "步行", bike: "骑行", bus: "公交", subway: "地铁", train: "地铁", taxi: "打车", drive: "自驾" };
 const WALK_LABEL = { light: "轻松", medium: "适中", heavy: "偏累" };
 const LEVEL_CLASS = { info: "low", warn: "medium" };
 const CAT_COLOR = { ticket: "#007AFF", transport: "#32ADE6", food: "#FF9500", hotel: "#AF52DE" };

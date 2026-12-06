@@ -3,6 +3,18 @@
 (function () {
   const COLOR = { attraction: "#34C759", spot: "#34C759", food: "#FF9500", hotel: "#AF52DE", transport: "#007AFF" };
   const LABEL = { spot: "游玩", attraction: "游玩", food: "用餐", hotel: "住宿", transport: "交通" };
+  const TR_META = {
+    walk:   { label: "步行", stroke: "#0F766E", dash: "4 5",   weight: 2.2 },
+    bike:   { label: "骑行", stroke: "#059669", dash: "7 4",   weight: 2.4 },
+    bus:    { label: "公交", stroke: "#0284C7", dash: "8 5",   weight: 2.6 },
+    subway: { label: "地铁", stroke: "#4F46E5", dash: "",      weight: 2.8 },
+    train:  { label: "地铁", stroke: "#4F46E5", dash: "",      weight: 2.8 },
+    taxi:   { label: "打车", stroke: "#D97706", dash: "",      weight: 2.6 },
+    drive:  { label: "自驾", stroke: "#B45309", dash: "10 4",  weight: 2.6 },
+  };
+  function trInfo(mode) {
+    return TR_META[mode] || TR_META.bus;
+  }
 
   let map = null;
   let markers = [];
@@ -73,17 +85,35 @@
     if (segs.length) {
       segs.forEach((seg) => {
         if (!seg.path || seg.path.length < 2) return;
+        const meta = trInfo(seg.mode);
         const pl = new window.AMap.Polyline({
           path: seg.path,
-          strokeColor: seg.mode === "walk" ? "#5AC8FA" : "#007AFF",
+          strokeColor: meta.stroke,
           strokeWeight: seg.mode === "walk" ? 3.5 : 5,
           strokeOpacity: 0.88,
+          strokeStyle: meta.dash ? "dashed" : "solid",
           lineJoin: "round",
           lineCap: "round",
           showDir: true,
         });
         lines.push(pl);
         map.add(pl);
+
+        // 在路线中点标注交通方式与耗时胶囊
+        const midPt = seg.path[Math.floor(seg.path.length / 2)];
+        const txt = `${meta.label}${seg.from_prev_min ? " " + seg.from_prev_min + "分" : ""}`;
+        if (midPt && txt) {
+          const badge = new window.AMap.Marker({
+            position: midPt,
+            offset: new window.AMap.Pixel(-28, -11),
+            zIndex: 110,
+            content: `<div style="background:rgba(255,255,255,0.95);color:${meta.stroke};border:1px solid ${meta.stroke}55;
+                       border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;white-space:nowrap;
+                       box-shadow:0 2px 8px rgba(15,23,42,.12)">${txt}</div>`,
+          });
+          markers.push(badge);
+          map.add(badge);
+        }
       });
     } else if (path.length > 1) {
       const pl = new window.AMap.Polyline({
@@ -106,6 +136,7 @@
   let vecHost = null;
   let vecCity = "";
   let vecSelectedIdx = -1;
+  let vecSelectedLeg = -1;
   let vecLastDay = 1;
 
   const VEC_COLOR = {
@@ -158,19 +189,69 @@
       };
     });
 
-    // 平滑二次贝塞尔路径串起每日真实经纬度动线
-    let pathD = "";
-    if (proj.length >= 2) {
-      pathD = `M ${proj[0].x} ${proj[0].y}`;
-      for (let i = 1; i < proj.length; i++) {
-        const prev = proj[i - 1];
-        const curr = proj[i];
-        const mx = (prev.x + curr.x) / 2;
-        const my = (prev.y + curr.y) / 2;
-        const bend = ((i % 2 === 0 ? 1 : -1) * Math.min(22, Math.hypot(curr.x - prev.x, curr.y - prev.y) * 0.14));
-        pathD += ` Q ${mx + bend * 0.4} ${my - bend} ${curr.x} ${curr.y}`;
-      }
+    // 逐段绘制两点间贝塞尔曲线 + 方向箭头 + 段中交通方式胶囊（仅连接同一天的相邻站点）
+    const legs = [];
+    for (let i = 1; i < proj.length; i++) {
+      const prev = proj[i - 1];
+      const curr = proj[i];
+      if (prev.day !== curr.day) continue;
+      const dx = curr.x - prev.x;
+      const dy = curr.y - prev.y;
+      const distPx = Math.hypot(dx, dy);
+      const mx = (prev.x + curr.x) / 2;
+      const my = (prev.y + curr.y) / 2;
+      const bend = ((i % 2 === 0 ? 1 : -1) * Math.min(26, distPx * 0.16));
+      const cpx = mx + bend * 0.4;
+      const cpy = my - bend;
+      // 二次贝塞尔 t=0.5 处的真实中点与切线角
+      const bx = 0.25 * prev.x + 0.5 * cpx + 0.25 * curr.x;
+      const by = 0.25 * prev.y + 0.5 * cpy + 0.25 * curr.y;
+      const ang = Math.atan2(curr.y - prev.y, curr.x - prev.x) * (180 / Math.PI);
+      const tr = curr.transport || {};
+      const mode = tr.mode || "bus";
+      const meta = trInfo(mode);
+      const mins = Number(tr.from_prev_min || 0);
+      const km = Number(tr.distance_km || 0);
+      const fare = Number(tr.fare || 0);
+      const pillTxt = `${meta.label}${mins > 0 ? " " + mins + "分" : ""}`;
+      legs.push({
+        idx: legs.length,
+        from: prev,
+        to: curr,
+        d: `M ${prev.x} ${prev.y} Q ${cpx.toFixed(1)} ${cpy.toFixed(1)} ${curr.x} ${curr.y}`,
+        bx, by, ang, distPx,
+        mode, meta, mins, km, fare,
+        custom: !!tr.custom,
+        pillTxt,
+      });
     }
+
+    const legsLineSvg = legs.map((lg) => `
+      <g class="vec-leg-line">
+        <path d="${lg.d}" fill="none" stroke="${lg.meta.stroke}" stroke-opacity="0.14" stroke-width="8" stroke-linecap="round"/>
+        <path d="${lg.d}" fill="none" stroke="${lg.meta.stroke}" stroke-width="${lg.meta.weight}" ${lg.meta.dash ? `stroke-dasharray="${lg.meta.dash}"` : ""} stroke-linecap="round" class="vec-route-line"/>
+      </g>`).join("");
+
+    // 避免相邻交通徽章彼此重叠：若两个徽章距离太近，轻微上下错位
+    const placedBadges = [];
+    const legsBadgeSvg = legs.map((lg) => {
+      if (lg.distPx < 36) return "";
+      let tx = lg.bx;
+      let ty = lg.by;
+      for (const pb of placedBadges) {
+        if (Math.hypot(tx - pb.x, ty - pb.y) < 34) {
+          ty += (ty >= pb.y ? 20 : -20);
+        }
+      }
+      placedBadges.push({ x: tx, y: ty });
+      const active = lg.idx === vecSelectedLeg;
+      const w = Math.max(54, lg.pillTxt.length * 7.6 + 18);
+      return `
+        <g class="vec-leg-badge ${active ? "is-active" : ""}" data-vec-leg="${lg.idx}" transform="translate(${tx.toFixed(1)}, ${ty.toFixed(1)})" style="cursor:pointer">
+          <rect x="${(-w / 2).toFixed(1)}" y="-10.5" width="${w.toFixed(1)}" height="21" rx="10.5" class="vec-leg-pill-bg" stroke="${lg.meta.stroke}" stroke-opacity="${active ? "0.95" : "0.45"}" stroke-width="${active ? "1.6" : "1"}"/>
+          <text x="0" y="3.5" text-anchor="middle" fill="${lg.meta.stroke}" class="vec-leg-pill-txt">${escHtml(lg.pillTxt)}</text>
+        </g>`;
+    }).join("");
 
     const pinsSvg = proj.map((p, i) => {
       const col = VEC_COLOR[p.type] || "#0F766E";
@@ -191,6 +272,7 @@
     }).join("");
 
     const sel = vecSelectedIdx >= 0 && proj[vecSelectedIdx] ? proj[vecSelectedIdx] : null;
+    const selLeg = vecSelectedLeg >= 0 && legs[vecSelectedLeg] ? legs[vecSelectedLeg] : null;
     const centerCoord = `${((minLat + maxLat) / 2).toFixed(2)}°N · ${((minLng + maxLng) / 2).toFixed(2)}°E`;
 
     vecHost.innerHTML = `
@@ -222,20 +304,29 @@
             <path d="M0 -11 L3.5 0 L0 -2.5 L-3.5 0 Z" fill="#0F766E"/>
             <text x="0" y="-21" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">N</text>
           </g>
-          ${pathD ? `<path d="${pathD}" fill="none" stroke="rgba(15, 118, 110, 0.14)" stroke-width="9" stroke-linecap="round"/>` : ""}
-          ${pathD ? `<path d="${pathD}" fill="none" stroke="#0F766E" stroke-width="2.4" stroke-dasharray="6 6" stroke-linecap="round" class="vec-route-line"/>` : ""}
+          ${legsLineSvg}
           ${pinsSvg}
+          ${legsBadgeSvg}
         </svg>
 
-        ${sel ? `
+        ${selLeg ? `
+          <div class="vec-info-card">
+            <div class="vec-info-head">
+              <strong>${escHtml(selLeg.from.name)} → ${escHtml(selLeg.to.name)}</strong>
+              <span class="vec-info-tag" style="color:${selLeg.meta.stroke}">${escHtml(selLeg.meta.label)}${selLeg.custom ? "（已改）" : ""}</span>
+            </div>
+            <p class="vec-info-memo">${selLeg.km ? `约 ${selLeg.km} km · ` : ""}${selLeg.mins ? `预计 ${selLeg.mins} 分钟` : "短途衔接"} · ${selLeg.fare > 0 ? `交通费约 ¥${selLeg.fare}` : "免费"}（可在左侧两地之间点击修改方式）</p>
+          </div>
+        ` : (sel ? `
           <div class="vec-info-card">
             <div class="vec-info-head">
               <strong>${sel.idx + 1}. ${escHtml(sel.name)}</strong>
               <span class="vec-info-tag">${escHtml(LABEL[sel.type] || sel.type)} · 第 ${sel.day} 天${sel.time ? " · " + escHtml(sel.time) : ""}</span>
             </div>
+            ${sel.group_reasons && sel.group_reasons.length ? `<p class="vec-info-memo" style="color:#0F766E;font-weight:600">✦ ${escHtml(sel.group_reasons.join(" · "))}</p>` : ""}
             ${sel.memo ? `<p class="vec-info-memo">${escHtml(sel.memo)}</p>` : ""}
           </div>
-        ` : ""}
+        ` : "")}
 
         <div class="vec-atlas-foot">
           <div class="vec-legend">
@@ -243,21 +334,30 @@
             <span><i style="background:#D97706"></i>餐饮</span>
             <span><i style="background:#4F46E5"></i>住宿</span>
           </div>
-          <span class="vec-hint">矢量路线沙盘 · 配置高德 Key 可切真实底图</span>
+          <span class="vec-hint">矢量路线沙盘 · 沿线标注两地交通方式，点击可查看详情</span>
         </div>
       </div>`;
 
     const btnAll = vecHost.querySelector("#vec-btn-all");
     const btnDay = vecHost.querySelector("#vec-btn-day");
-    if (btnAll) btnAll.onclick = () => { currentDay = null; vecSelectedIdx = -1; renderVector(); };
+    if (btnAll) btnAll.onclick = () => { currentDay = null; vecSelectedIdx = -1; vecSelectedLeg = -1; renderVector(); };
     if (btnDay) btnDay.onclick = () => {
       currentDay = vecLastDay || (points.length ? points[0].day : 1);
       vecSelectedIdx = -1;
+      vecSelectedLeg = -1;
       renderVector();
     };
     vecHost.querySelectorAll("[data-vec-idx]").forEach((el) => {
       el.onclick = () => {
+        vecSelectedLeg = -1;
         vecSelectedIdx = Number(el.dataset.vecIdx);
+        renderVector();
+      };
+    });
+    vecHost.querySelectorAll("[data-vec-leg]").forEach((el) => {
+      el.onclick = () => {
+        vecSelectedIdx = -1;
+        vecSelectedLeg = Number(el.dataset.vecLeg);
         renderVector();
       };
     });
@@ -285,6 +385,7 @@
       currentDay = opts && opts.day != null ? opts.day : (points.length ? points[0].day : null);
       if (currentDay != null) vecLastDay = currentDay;
       vecSelectedIdx = -1;
+      vecSelectedLeg = -1;
       renderVector();
     },
     focusDay(day) {
@@ -294,6 +395,7 @@
         draw();
       } else if (vecHost) {
         vecSelectedIdx = -1;
+        vecSelectedLeg = -1;
         renderVector();
       }
     },

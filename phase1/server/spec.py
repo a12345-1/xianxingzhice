@@ -9,13 +9,17 @@
 - days 长度 == day_count，items 允许空数组但不为 null
 - source=model 的条目，前端要标「推测」
 """
+import json
 import math
 from datetime import date, datetime, timedelta
 
 from .agents.tips import weather_of
+from .agents.plan import TASTE_KEYWORDS, SPOT_TYPE_KEYWORDS
 
 WEEKDAY = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
-MODE_MIN_PER_KM = {"walk": 13, "bus": 5, "taxi": 3}      # 分钟/公里（含等待的粗估）
+VALID_TRANSPORT_MODES = ("walk", "bike", "bus", "subway", "taxi", "drive")
+MODE_MIN_PER_KM = {"walk": 13.0, "bike": 5.0, "bus": 5.0, "subway": 3.2, "taxi": 2.8, "drive": 2.6}
+MODE_EXTRA_MIN = {"walk": 0, "bike": 2, "bus": 5, "subway": 7, "taxi": 4, "drive": 4}
 TYPE_MAP = {"attraction": "spot", "food": "food", "hotel": "hotel", "transport": "transport"}
 
 # 参考占比：仅用于给分类标黄，不参与超支判定
@@ -48,27 +52,69 @@ def _haversine_km(a, b):
     return 2 * r * math.asin(math.sqrt(h))
 
 
+def _parse_transport_override(cur):
+    raw = (cur or {}).get("transport_json")
+    if not raw:
+        return None
+    if isinstance(raw, dict):
+        return raw
+    try:
+        obj = json.loads(raw)
+        return obj if isinstance(obj, dict) else None
+    except Exception:
+        return None
+
+
 def _transport(prev, cur):
-    """根据两点直线距离粗估耗时；首项为 0。"""
+    """根据两点直线距离粗估耗时与路网估算里程；支持用户自定义交通方式覆盖；首项为 0。"""
     if not prev:
-        return {"mode": "walk", "from_prev_min": 0}
+        return {"mode": "walk", "from_prev_min": 0, "distance_km": 0, "custom": False}
     km = _haversine_km((prev.get("lat"), prev.get("lng")), (cur.get("lat"), cur.get("lng")))
+    ov = _parse_transport_override(cur) or {}
+    ov_mode = ov.get("mode") if ov.get("mode") in VALID_TRANSPORT_MODES else None
+
     if km is None:
-        return {"mode": "walk", "from_prev_min": 0}
-    mode = "walk" if km <= 1.2 else ("bus" if km <= 6 else "taxi")
-    minutes = int(round(km * MODE_MIN_PER_KM[mode]))
-    return {"mode": mode, "from_prev_min": max(minutes, 5 if mode != "walk" else 0)}
+        if ov_mode:
+            mins = int(ov["from_prev_min"]) if ov.get("from_prev_min") is not None else (15 if ov_mode != "walk" else 10)
+            return {"mode": ov_mode, "from_prev_min": max(0, mins), "distance_km": 0, "custom": True}
+        return {"mode": "walk", "from_prev_min": 0, "distance_km": 0, "custom": False}
+
+    mode = ov_mode or ("walk" if km <= 1.2 else ("bus" if km <= 6 else "taxi"))
+    road_km = round(km * 1.35, 1)
+    auto_min = int(round(road_km * MODE_MIN_PER_KM.get(mode, 5.0) + MODE_EXTRA_MIN.get(mode, 0)))
+    auto_min = max(auto_min, 5 if mode != "walk" else (3 if km > 0.1 else 0))
+
+    if ov.get("from_prev_min") is not None:
+        try:
+            minutes = max(0, int(ov["from_prev_min"]))
+        except (TypeError, ValueError):
+            minutes = auto_min
+    else:
+        minutes = auto_min
+
+    return {
+        "mode": mode,
+        "from_prev_min": minutes,
+        "distance_km": max(0.1, road_km) if km > 0.02 else 0,
+        "custom": bool(ov_mode or ov.get("from_prev_min") is not None or ov.get("fare") is not None),
+    }
 
 
-# 交通费估算（元）：不接实时打车接口，按城市常见的计价方式粗算
-FARE_BASE = {"walk": 0.0, "bus": 2.0, "taxi": 13.0}
-FARE_PER_KM = {"walk": 0.0, "bus": 1.0, "taxi": 2.6}
+# 交通费估算（元）：按城市常见的计价方式粗算
+FARE_BASE = {"walk": 0.0, "bike": 2.0, "bus": 2.0, "subway": 3.0, "taxi": 13.0, "drive": 5.0}
+FARE_PER_KM = {"walk": 0.0, "bike": 0.0, "bus": 0.6, "subway": 0.4, "taxi": 2.6, "drive": 1.0}
 
 
 def _fare(prev, cur, tr, people=1):
-    """一段路的交通费：公交/地铁按人算，打车按车算（4 人一车）。"""
+    """一段路的交通费：支持用户手填费用；公交/地铁/骑行按人算，打车按车算（4 人一车），自驾按车算（5 人一车）。"""
     if not prev:
         return 0
+    ov = _parse_transport_override(cur) or {}
+    if ov.get("fare") is not None:
+        try:
+            return max(0, int(round(float(ov["fare"]))))
+        except (TypeError, ValueError):
+            pass
     mode = tr.get("mode", "walk")
     if mode == "walk":
         return 0
@@ -78,8 +124,97 @@ def _fare(prev, cur, tr, people=1):
         cars = max(1, math.ceil(people / 4))      # 5 人就要两辆车
         per_car = FARE_BASE["taxi"] + FARE_PER_KM["taxi"] * km
         return int(round(per_car * cars))
-    # 公交 / 地铁：每人一张票
+    if mode == "drive":
+        cars = max(1, math.ceil(people / 5))
+        per_car = FARE_BASE["drive"] + FARE_PER_KM["drive"] * km
+        return int(round(per_car * cars))
+    # 骑行 / 公交 / 地铁：每人一份
     return int(round((FARE_BASE.get(mode, 0) + FARE_PER_KM.get(mode, 0) * km) * max(people, 1)))
+
+
+def _compute_group_reasons(it, group_meta, llm_matches, people=1):
+    """为多人行程的每个站点生成「为什么选它」归因标签（优先用模型归因，辅以精确规则匹配）。"""
+    if not group_meta or not isinstance(group_meta, dict):
+        return []
+    reasons = []
+    name = (it.get("name") or "").strip()
+
+    # 1. 优先采用大模型逐点归因
+    if isinstance(llm_matches, dict) and name:
+        hit = llm_matches.get(name)
+        if not hit:
+            for k, v in llm_matches.items():
+                if k and (k in name or name in k):
+                    hit = v
+                    break
+        if isinstance(hit, list):
+            for x in hit:
+                s = str(x).strip()
+                if s and s not in reasons:
+                    reasons.append(s)
+        if reasons:
+            return reasons[:2]
+
+    # 2. 基于每位成员原始偏好的确定性归因（本地规则模式或模型漏写时兜底）
+    members = group_meta.get("members_detail") or []
+    merged = group_meta.get("merged") or {}
+    kind = it.get("type")
+    hay = name + " " + (it.get("tags") or "") + " " + (it.get("note") or "")
+
+    if kind == "hotel":
+        rooms = max(1, math.ceil(max(1, people) / 2))
+        reasons.append(f"多人住宿 · 按 {people} 人折算 {rooms} 间房")
+        return reasons
+
+    if kind == "food":
+        by_taste = {}
+        for idx, mem in enumerate(members):
+            mname = (mem.get("name") or f"成员{idx + 1}").strip()
+            for t in ((mem.get("prefs") or {}).get("tastes") or []):
+                kws = TASTE_KEYWORDS.get(t, (t,))
+                if any(k in hay for k in kws):
+                    by_taste.setdefault(t, []).append(mname)
+        for t, who in sorted(by_taste.items(), key=lambda kv: -len(kv[1]))[:1]:
+            who_str = "、".join(who[:2]) + (f" 等{len(who)}人" if len(who) > 2 else "")
+            reasons.append(f"照顾 {who_str} · 口味偏{t}")
+        avoids = merged.get("avoid") or []
+        if avoids:
+            reasons.append(f"全组避开忌口：{'、'.join(avoids[:2])}")
+        if not reasons:
+            tastes = merged.get("tastes") or []
+            if tastes:
+                reasons.append(f"多人餐饮折中 · 兼顾 {'/'.join(tastes[:2])}")
+            else:
+                reasons.append("多人就餐折中 · 顺路口碑餐厅")
+        return reasons[:2]
+
+    if kind in ("attraction", "spot"):
+        by_spot = {}
+        less_walk_who = []
+        for idx, mem in enumerate(members):
+            mname = (mem.get("name") or f"成员{idx + 1}").strip()
+            pf = mem.get("prefs") or {}
+            if pf.get("mobility") in ("less_walk", "with_elder", "with_kid"):
+                less_walk_who.append(mname)
+            for st in (pf.get("spot_types") or []):
+                kws = SPOT_TYPE_KEYWORDS.get(st, (st,))
+                if st in (it.get("tags") or "") or any(k in hay for k in kws):
+                    by_spot.setdefault(st, []).append(mname)
+        for st, who in sorted(by_spot.items(), key=lambda kv: -len(kv[1]))[:1]:
+            who_str = "、".join(who[:2]) + (f" 等{len(who)}人" if len(who) > 2 else "")
+            reasons.append(f"照顾 {who_str} · 想看{st}")
+        if less_walk_who and not any(w in hay for w in ("爬山", "徒步", "登高")):
+            who_str = "、".join(less_walk_who[:2]) + (f" 等{len(less_walk_who)}人" if len(less_walk_who) > 2 else "")
+            reasons.append(f"少走照顾 · {who_str}")
+        if not reasons:
+            stypes = merged.get("spot_types") or []
+            if stypes:
+                reasons.append(f"多人共识 · 兼顾 {'/'.join(stypes[:2])}")
+            else:
+                reasons.append("多人折中 · 城市经典必去")
+        return reasons[:2]
+
+    return reasons
 
 
 def _unit_mult(kind, people):
@@ -230,6 +365,10 @@ def build(trip, need, items, conflicts, tips=None, agents=None, elapsed_ms=None)
             bd = _breakdown(it, cost)
             bd["transport"] = bd.get("transport", 0) + fare
             total_cost = cost + fare
+            plan_info = trip.get("plan_info") or {}
+            group_reasons = _compute_group_reasons(
+                it, need.get("group"), plan_info.get("item_matches"), people=people
+            )
 
             day_items.append({
                 "item_id": f"it_{it['id']}",
@@ -242,6 +381,7 @@ def build(trip, need, items, conflicts, tips=None, agents=None, elapsed_ms=None)
                 "memo": it.get("note") or "",
                 "meal": it.get("meal"),
                 "transport": {**tr, "fare": fare},
+                "group_reasons": group_reasons,
                 "cost": total_cost,
                 "unit_price": unit,          # 单价（一人/一间）
                 "qty": mult,                 # 份数：人数 / 房间数
@@ -317,6 +457,7 @@ def build(trip, need, items, conflicts, tips=None, agents=None, elapsed_ms=None)
             "adjustments": trip.get("adjust_list") or [],
             "data_note": trip.get("data_note"),
             "plan": trip.get("plan_info") or {},
+            **({"group": need["group"]} if need.get("group") else {}),
         },
     }
 

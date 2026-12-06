@@ -5,8 +5,69 @@ let TRIP_ID = qs("trip");
 let DATA = null;
 let DAY = 1;
 let OPEN = null;        // 当前展开的条目
+let OPEN_LEG = null;    // 当前展开的段间交通编辑器（对应后一站 item_id）
 let DIRTY = false;
 let pendingDelete = null;
+
+const LEG_MODES = [
+  { key: "walk", label: "步行" },
+  { key: "bike", label: "骑行" },
+  { key: "bus", label: "公交" },
+  { key: "subway", label: "地铁" },
+  { key: "taxi", label: "打车" },
+  { key: "drive", label: "自驾" },
+];
+
+function legModeSvg(mode, size = 14) {
+  const base = `width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`;
+  if (mode === "walk") {
+    return `<svg ${base}><circle cx="13" cy="4.5" r="2"/><path d="M9.5 21l2-6.5 2.5 2V21"/><path d="M8.5 14l2.5-5 3.5 2.5 3-1"/></svg>`;
+  }
+  if (mode === "bike") {
+    return `<svg ${base}><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17l4.5-7h5l3.5 7"/><path d="M12 17l-2-7H7.5"/><path d="M15 7h2.5"/></svg>`;
+  }
+  if (mode === "bus") {
+    return `<svg ${base}><rect x="4" y="3.5" width="16" height="14.5" rx="2.5"/><path d="M4 11h16"/><path d="M7.5 18v2"/><path d="M16.5 18v2"/><circle cx="8" cy="14.5" r="1" fill="currentColor" stroke="none"/><circle cx="16" cy="14.5" r="1" fill="currentColor" stroke="none"/></svg>`;
+  }
+  if (mode === "subway" || mode === "train") {
+    return `<svg ${base}><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10.5h14"/><path d="M9 17l-2 4"/><path d="M15 17l2 4"/><path d="M8 20h8"/><circle cx="9" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="14" r="1" fill="currentColor" stroke="none"/></svg>`;
+  }
+  if (mode === "taxi") {
+    return `<svg ${base}><path d="M9.5 4h5"/><path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11"/><rect x="3" y="11" width="18" height="6.5" rx="2"/><path d="M6 17.5V19"/><path d="M18 17.5V19"/><circle cx="7.2" cy="14.2" r="1" fill="currentColor" stroke="none"/><circle cx="16.8" cy="14.2" r="1" fill="currentColor" stroke="none"/></svg>`;
+  }
+  if (mode === "drive") {
+    return `<svg ${base}><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><path d="M12 14.2V21"/><path d="M4.2 9.5l5.7 1.8"/><path d="M19.8 9.5l-5.7 1.8"/></svg>`;
+  }
+  return `<svg ${base}><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>`;
+}
+
+function legModeMeta(mode) {
+  const m = LEG_MODES.find((x) => x.key === mode);
+  return {
+    key: mode || "walk",
+    label: (m && m.label) || MODE_LABEL[mode] || "交通",
+    svg: legModeSvg(mode || "walk", 13),
+  };
+}
+
+function isGroupTrip() {
+  if (DATA && DATA.meta && DATA.meta.group) return true;
+  if (qs("from") === "group") return true;
+  try {
+    const map = JSON.parse(localStorage.getItem("xianxing_trip_modes_v1") || "{}");
+    if (TRIP_ID && map[TRIP_ID] === "group") return true;
+  } catch (e) { /* ignore */ }
+  return false;
+}
+
+function syncBackLink() {
+  const back = document.getElementById("back");
+  if (!back) return;
+  const grp = isGroupTrip();
+  back.href = grp ? "/app.html?mode=group" : "/app.html?mode=solo";
+  const span = back.querySelector("span");
+  if (span) span.textContent = grp ? "多人工作台" : "工作台";
+}
 
 /* ---------------- 移动端 iOS Bottom Sheet 三档 Detent 控制器 ---------------- */
 const SHEET_DETENTS = {
@@ -105,6 +166,7 @@ function initBottomSheet() {
 /* ---------------- 加载 ---------------- */
 async function load() {
   if (!TRIP_ID) { location.href = "/app.html"; return; }
+  syncBackLink();
 
   // 顶栏「预算 / 贴士 / 导出手册」改为工作区内悬浮模态弹窗，不跳转离开当前页
   document.querySelectorAll("#top-links [data-tool-tab]").forEach((btn) => {
@@ -138,15 +200,22 @@ async function load() {
 function closeToolModal() {
   const modal = document.getElementById("tool-modal");
   if (modal) modal.classList.remove("open");
+  document.body.style.overflow = "";
 }
 
 function openToolModal(tab) {
   if (!DATA) return;
   const modal = document.getElementById("tool-modal");
   const body = document.getElementById("tool-modal-body");
+  const win = modal && modal.querySelector(".tool-modal-window");
   const titleEl = document.getElementById("tool-modal-title");
   const subEl = document.getElementById("tool-modal-sub");
   if (!modal || !body) return;
+
+  const isHandbook = tab === "handbook";
+  body.classList.toggle("is-handbook", isHandbook);
+  if (win) win.classList.toggle("is-handbook", isHandbook);
+  document.body.style.overflow = "hidden";
 
   const titles = { budget: "预算清单", tips: "出行贴士", handbook: "行程手册预览" };
   if (titleEl) titleEl.textContent = titles[tab] || "行程工具";
@@ -164,21 +233,34 @@ function openToolModal(tab) {
   } else if (tab === "tips") {
     body.innerHTML = renderTipsModalHtml();
   } else if (tab === "handbook") {
-    const url = `/handbook.html?trip=${encodeURIComponent(TRIP_ID)}`;
+    const fullUrl = `/handbook.html?trip=${encodeURIComponent(TRIP_ID)}`;
+    const embedUrl = `${fullUrl}&embed=1`;
     body.innerHTML = `
       <div class="tm-handbook-bar">
-        <span class="tm-hb-note">支持浏览器直接打印或「另存为 PDF」离线随身携带</span>
+        <span class="tm-hb-note">每天一页含当日专属路线图 · 支持 A4「另存为 PDF」或直接导出高清长图</span>
         <div class="tm-hb-ops">
-          <a class="btn-outline-sm" href="${url}" target="_blank" style="text-decoration:none;display:inline-flex;align-items:center">新窗口打开 ↗</a>
+          <a class="btn-outline-sm" href="${fullUrl}" target="_blank" style="text-decoration:none;display:inline-flex;align-items:center">新窗口打开 ↗</a>
+          <button type="button" class="btn-outline-sm" id="tm-hb-png">导出长图 PNG</button>
           <button type="button" class="btn-send-cmd" id="tm-hb-print" style="height:32px;padding:0 14px;font-size:12.5px">打印 / 存为 PDF</button>
         </div>
       </div>
-      <iframe class="tm-handbook-frame" id="tm-handbook-frame" src="${url}" title="行程手册预览"></iframe>`;
+      <iframe class="tm-handbook-frame" id="tm-handbook-frame" src="${embedUrl}" title="行程手册预览"></iframe>`;
     const pBtn = document.getElementById("tm-hb-print");
     if (pBtn) {
       pBtn.onclick = () => {
         const f = document.getElementById("tm-handbook-frame");
         if (f && f.contentWindow) f.contentWindow.print();
+      };
+    }
+    const pngBtn = document.getElementById("tm-hb-png");
+    if (pngBtn) {
+      pngBtn.onclick = () => {
+        const f = document.getElementById("tm-handbook-frame");
+        if (f && f.contentWindow && typeof f.contentWindow.HB_EXPORT_PNG === "function") {
+          f.contentWindow.HB_EXPORT_PNG();
+        } else {
+          toast("手册正在加载，请稍候再试");
+        }
       };
     }
   }
@@ -260,9 +342,13 @@ function markDirty() {
 
 /* ---------------- 渲染 ---------------- */
 function render(opts = {}) {
+  syncBackLink();
   const t = DATA.request, s = DATA.summary;
+  const grp = isGroupTrip();
   document.getElementById("title").textContent = (t.destination || "") + " " + s.day_count + " 日";
-  document.getElementById("meta").textContent = `${s.people} 人 · ${s.item_count} 个地点`;
+  document.getElementById("meta").innerHTML = `${esc(s.people)} 人 · ${esc(s.item_count)} 个地点${
+    grp ? `<span class="meta-group-badge" title="按全员偏好定制规划">多人偏好✦</span>` : ""
+  }`;
 
   const pct = s.budget_limit ? Math.min(100, Math.round((s.total_cost / s.budget_limit) * 100)) : 0;
   document.getElementById("summary").innerHTML = `
@@ -292,29 +378,74 @@ function render(opts = {}) {
   renderBottom();
 }
 
-/* 生成过程说明：模型提议了什么、代码改了什么 */
+/* 生成过程说明 + 多人偏好折中摘要（谁想吃什么、谁走不动一目了然） */
 function renderPlanNote() {
   const box = document.getElementById("plan-note");
   if (!box) return;
+  const parts = [];
+
+  const grp = DATA.meta && DATA.meta.group;
+  if (grp && grp.merged) {
+    const m = grp.merged;
+    const paceMap = { slow: "慢节奏（每日 ≤2 景点）", normal: "正常节奏", fast: "紧凑节奏" };
+    const pills = [
+      `${m.members || (DATA.summary && DATA.summary.people) || 1} 人同行`,
+      `节奏：${paceMap[m.pace] || "正常节奏"}`,
+      m.mobility === "less_walk" ? "体力：全组少走路优先" : "体力：正常步行",
+    ];
+    if (m.tastes && m.tastes.length) pills.push(`口味前二：${m.tastes.join(" / ")}`);
+    if (m.spot_types && m.spot_types.length) pills.push(`想看前二：${m.spot_types.join(" / ")}`);
+    if (m.avoid && m.avoid.length) pills.push(`全组忌口：${m.avoid.join("、")}`);
+
+    const names = (m.names || grp.members || []).map((x) => typeof x === "string" ? x : (x && x.name)).filter(Boolean);
+    const detailRows = Array.isArray(grp.members_detail) && grp.members_detail.length
+      ? `<details class="grp-plan-details"><summary>查看每位成员原始偏好（${grp.members_detail.length} 人）</summary><div class="grp-plan-mlist">${
+          grp.members_detail.map((mem) => {
+            const pf = mem.prefs || {};
+            const segs = [];
+            if ((pf.tastes || []).length) segs.push("口味 " + pf.tastes.join("/"));
+            if (pf.pace) segs.push({ relaxed: "慢", balanced: "正常", packed: "紧凑" }[pf.pace] || pf.pace);
+            if (pf.mobility && pf.mobility !== "normal") segs.push({ less_walk: "少走", with_elder: "带长辈", with_kid: "带小孩" }[pf.mobility] || pf.mobility);
+            if ((pf.spot_types || []).length) segs.push("想看 " + pf.spot_types.join("/"));
+            if ((pf.avoid_foods || []).length) segs.push("忌口 " + pf.avoid_foods.join("、"));
+            return `<div class="grp-plan-mrow"><b>${esc(mem.name || "成员")}</b><span>${esc(segs.join(" · ") || "默认偏好")}</span></div>`;
+          }).join("")
+        }</div></details>`
+      : "";
+
+    parts.push(`
+      <div class="grp-plan-card">
+        <div class="grp-plan-head">
+          <span class="grp-plan-badge">多人偏好折中结果</span>
+          ${names.length ? `<span class="grp-plan-names">成员：${esc(names.join("、"))}</span>` : ""}
+        </div>
+        <div class="grp-plan-pills">${pills.map((x) => `<span>${esc(x)}</span>`).join("")}</div>
+        ${detailRows}
+      </div>`);
+  }
+
   const p = (DATA.meta && DATA.meta.plan) || {};
   const fixes = p.fixes || [];
-  if (!p.source) { box.innerHTML = ""; return; }
+  if (p.source) {
+    const modelUsed = p.source === "llm+guard";
+    const head = modelUsed
+      ? `方案由 <b>AI 模型深度规划</b>，<b>代码校验</b>${fixes.length ? `，修正 ${fixes.length} 处` : "，未发现冲突"}`
+      : (grp
+        ? "当前由本地偏好规则生成（未配置 LLM_API_KEY；在 code/.env 配置大模型 Key 后将启用 AI 逐人深度规划）"
+        : "方案由本地规则生成（未启用模型）");
+    const note = p.note ? `<div class="muted" style="margin-top:4px">模型思路：${esc(p.note)}</div>` : "";
+    const list = fixes.length
+      ? `<ul class="hint" style="margin:6px 0 0 16px;padding:0">${
+          fixes.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>`
+      : "";
+    parts.push(`
+      <div class="plan-note-card">
+        <div>${head}</div>
+        ${note}${list}
+      </div>`);
+  }
 
-  const modelUsed = p.source === "llm+guard";
-  const head = modelUsed
-    ? `方案由 <b>模型提议</b>，<b>代码校验</b>${fixes.length ? `，修正 ${fixes.length} 处` : "，未发现问题"}`
-    : "方案由本地规则生成（未启用模型）";
-  const note = p.note ? `<div class="muted" style="margin-top:4px">模型思路：${esc(p.note)}</div>` : "";
-  const list = fixes.length
-    ? `<ul class="hint" style="margin:6px 0 0 16px;padding:0">${
-        fixes.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>`
-    : "";
-
-  box.innerHTML = `
-    <div class="plan-note-card">
-      <div>${head}</div>
-      ${note}${list}
-    </div>`;
+  box.innerHTML = parts.join("");
 }
 
 function currentDay() {
@@ -338,6 +469,7 @@ function renderDayNav() {
     el.onclick = () => {
       DAY = Number(el.dataset.day);
       OPEN = null;
+      OPEN_LEG = null;
       const mapReady = window.XXMap && (MAP_MODE === "js" || MAP_MODE === "vector");
       render({ skipMap: mapReady });
       if (mapReady) {
@@ -377,6 +509,76 @@ function quotaText(d) {
   return `${warn}上午 ${q.morning} · 下午晚间 ${later}${note}`;
 }
 
+function legConnector(prev, cur) {
+  const tr = cur.transport || {};
+  const mode = tr.mode || "walk";
+  const meta = legModeMeta(mode);
+  const mins = Number(tr.from_prev_min || 0);
+  const km = Number(tr.distance_km || 0);
+  const fare = Number(tr.fare || 0);
+  const isOpen = OPEN_LEG === cur.item_id;
+
+  const segs = [];
+  if (km > 0) segs.push(`${km} km`);
+  if (mins > 0) segs.push(`${mins} 分钟`);
+  segs.push(fare > 0 ? `¥${fare}` : "免费");
+
+  const shortFrom = (prev.name || "").replace(/\([^)]*\)|（[^）]*）/g, "").trim() || prev.name || "";
+  const shortTo = (cur.name || "").replace(/\([^)]*\)|（[^）]*）/g, "").trim() || cur.name || "";
+  const trimName = (s) => (s.length > 11 ? s.slice(0, 10) + "…" : s);
+
+  return `
+  <div class="leg-connector ${isOpen ? "is-open" : ""}" data-leg-for="${esc(cur.item_id)}">
+    <div class="leg-row">
+      <span class="leg-rail" aria-hidden="true"></span>
+      <button type="button" class="leg-pill ${tr.custom ? "is-custom" : ""}" data-leg-toggle="${esc(cur.item_id)}" aria-expanded="${isOpen ? "true" : "false"}" title="点击调整两地交通方式">
+        <span class="leg-ico" aria-hidden="true">${meta.svg}</span>
+        <span class="leg-mode-name">${esc(meta.label)}</span>
+        <span class="leg-sep" aria-hidden="true"></span>
+        <span class="leg-txt">${esc(segs.join(" · "))}</span>
+        ${tr.custom ? `<span class="leg-edited-dot" title="已手动指定">已调</span>` : ""}
+        <svg class="leg-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+    </div>
+    ${isOpen ? `
+    <div class="leg-editor" data-leg-editor="${esc(cur.item_id)}">
+      <div class="leg-editor-head">
+        <span class="leg-route-title">
+          <span class="leg-route-dot"></span>
+          ${esc(trimName(shortFrom))}
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>
+          ${esc(trimName(shortTo))}
+        </span>
+        ${tr.custom
+          ? `<button type="button" class="leg-reset-btn" data-leg-reset="${esc(cur.item_id)}">恢复自动估算</button>`
+          : `<span class="leg-editor-hint">点选方式自动重算</span>`}
+      </div>
+      <div class="leg-seg-track" role="radiogroup" aria-label="选择交通方式">
+        ${LEG_MODES.map((m) => `
+          <button type="button" role="radio" aria-checked="${mode === m.key ? "true" : "false"}" class="leg-seg-btn ${mode === m.key ? "on" : ""}" data-leg-mode="${esc(m.key)}" data-leg-id="${esc(cur.item_id)}">
+            ${legModeSvg(m.key, 14)}
+            <span>${m.label}</span>
+          </button>`).join("")}
+      </div>
+      <div class="leg-custom-row">
+        <div class="leg-metrics-group">
+          <label class="leg-metric-pill">
+            <span class="leg-mk">耗时</span>
+            <input type="number" min="0" max="600" inputmode="numeric" value="${mins}" data-leg-min="${esc(cur.item_id)}" />
+            <span class="leg-mu">分</span>
+          </label>
+          <label class="leg-metric-pill">
+            <span class="leg-mk">费用</span>
+            <span class="leg-mu">¥</span>
+            <input type="number" min="0" max="99999" inputmode="numeric" value="${fare}" data-leg-fare="${esc(cur.item_id)}" />
+          </label>
+        </div>
+        <button type="button" class="leg-save-btn" data-leg-save="${esc(cur.item_id)}" data-leg-curmode="${esc(mode)}">保存微调</button>
+      </div>
+    </div>` : ""}
+  </div>`;
+}
+
 function renderItems() {
   const d = currentDay();
   const box = document.getElementById("items");
@@ -391,7 +593,12 @@ function renderItems() {
     if (b) b.onclick = openAddPlace;
     return;
   }
-  box.innerHTML = d.items.map((it) => itemCard(it)).join("") +
+  const htmlParts = [];
+  d.items.forEach((it, idx) => {
+    if (idx > 0) htmlParts.push(legConnector(d.items[idx - 1], it));
+    htmlParts.push(itemCard(it));
+  });
+  box.innerHTML = htmlParts.join("") +
     `<div class="add-item" id="add-item">＋ 加一个地点</div>`;
   box.querySelectorAll(".item").forEach((el) => {
     bindDrag(el);
@@ -405,6 +612,60 @@ function renderItems() {
   });
   box.querySelectorAll("[data-act]").forEach((b) => {
     b.onclick = (ev) => { ev.stopPropagation(); onAct(b.dataset.act, b.dataset.id, ev); };
+  });
+
+  // 段间交通方式编辑绑定（非拖拽独立行内控件）
+  box.querySelectorAll("[data-leg-toggle]").forEach((btn) => {
+    btn.onclick = (ev) => {
+      ev.stopPropagation();
+      const id = btn.dataset.legToggle;
+      OPEN_LEG = OPEN_LEG === id ? null : id;
+      renderItems();
+    };
+  });
+  box.querySelectorAll("[data-leg-mode]").forEach((btn) => {
+    btn.onclick = async (ev) => {
+      ev.stopPropagation();
+      const id = btn.dataset.legId;
+      const mode = btn.dataset.legMode;
+      try {
+        DATA = await API.patch(TRIP_ID, id, "transport", { mode });
+        markDirty();
+        render();
+        toast(`交通方式已改为「${legModeMeta(mode).label}」，费用与路线图已同步`);
+      } catch (e) { toast(e.message); }
+    };
+  });
+  box.querySelectorAll("[data-leg-save]").forEach((btn) => {
+    btn.onclick = async (ev) => {
+      ev.stopPropagation();
+      const id = btn.dataset.legSave;
+      const mode = btn.dataset.legCurmode || "bus";
+      const minInp = box.querySelector(`[data-leg-min="${CSS.escape(id)}"]`);
+      const fareInp = box.querySelector(`[data-leg-fare="${CSS.escape(id)}"]`);
+      const from_prev_min = minInp ? Math.max(0, Math.round(Number(minInp.value) || 0)) : undefined;
+      const fare = fareInp ? Math.max(0, Math.round(Number(fareInp.value) || 0)) : undefined;
+      try {
+        DATA = await API.patch(TRIP_ID, id, "transport", { mode, from_prev_min, fare });
+        OPEN_LEG = null;
+        markDirty();
+        render();
+        toast("已保存自定义交通耗时与费用");
+      } catch (e) { toast(e.message); }
+    };
+  });
+  box.querySelectorAll("[data-leg-reset]").forEach((btn) => {
+    btn.onclick = async (ev) => {
+      ev.stopPropagation();
+      const id = btn.dataset.legReset;
+      try {
+        DATA = await API.patch(TRIP_ID, id, "transport", { mode: "auto" });
+        OPEN_LEG = null;
+        markDirty();
+        render();
+        toast("已恢复按距离自动估算交通方式");
+      } catch (e) { toast(e.message); }
+    };
   });
   box.querySelectorAll("[data-time-for]").forEach((inp) => {
     inp.onclick = (ev) => ev.stopPropagation();
@@ -492,6 +753,8 @@ function beginDrag(el, ev, immediate) {
 
     // 原位置保留虚线落点占位槽
     el.classList.add("dragging", "is-drag-slot");
+    const itemsBox = document.getElementById("items");
+    if (itemsBox) itemsBox.classList.add("is-dragging-list");
     document.body.classList.add("drag-lock");
     if (navigator.vibrate) navigator.vibrate(12);
   };
@@ -573,6 +836,8 @@ async function endDrag() {
   const dragTo = DRAG.to;
 
   document.body.classList.remove("drag-lock");
+  const itemsBox = document.getElementById("items");
+  if (itemsBox) itemsBox.classList.remove("is-dragging-list");
   DRAG.el = null;
   DRAG.ghost = null;
   DRAG.active = false;
@@ -672,8 +937,9 @@ function itemCard(it) {
   const tags = (it.labels || []).map((l) => `<span class="tag${l === "已改" ? " warn" : ""}">${esc(l)}</span>`).join("");
   const src = it.source === "model" ? `<span class="tag warn">推测</span>` : "";
   const hours = (it.open_hours || it.type === "transport") ? "" : `<span class="tag warn">待核实</span>`;
-  const tr = it.transport && it.transport.from_prev_min
-    ? `${MODE_LABEL[it.transport.mode] || it.transport.mode} ${it.transport.from_prev_min} 分`
+  const groupReasons = Array.isArray(it.group_reasons) ? it.group_reasons.filter(Boolean) : [];
+  const groupReasonsHtml = groupReasons.length
+    ? `<div class="group-match-tags">${groupReasons.map((r) => `<span class="gm-pill" title="多人偏好规划依据">✦ ${esc(r)}</span>`).join("")}</div>`
     : "";
   const open = OPEN === it.item_id;
   const otherDays = (DATA.days || []).filter((dd) => dd.day_index !== currentDay().day_index);
@@ -684,7 +950,8 @@ function itemCard(it) {
       <div class="time">${esc(it.start_time)}</div>
       <div class="body">
         <div class="name">${esc(it.name)}<span class="type type-${esc(it.type || "attraction")}">${TYPE_LABEL[it.type] || it.type}</span></div>
-        <div class="sub">${durationText(it)} · ¥${itemBaseCost(it)}${qtyText(it)}${tr ? " · " + tr : ""}</div>
+        <div class="sub">${durationText(it)} · ¥${itemBaseCost(it)}${qtyText(it)}</div>
+        ${groupReasonsHtml}
         ${tags || src || hours ? `<div class="tags">${tags}${src}${hours}</div>` : ""}
         ${warns && conflict ? `<div class="warnline">⚠ ${warns}</div>` : ""}
       </div>
@@ -877,7 +1144,13 @@ async function renderJsMap(box) {
 
   (DATA.days || []).forEach((d) => d.items.forEach((it) => {
     const hit = points.find((p) => p.name === it.name && p.day === d.day_index);
-    if (hit) { hit.time = it.start_time; hit.memo = it.memo || ""; }
+    if (hit) {
+      hit.time = it.start_time;
+      hit.memo = it.memo || "";
+      hit.item_id = it.item_id;
+      hit.transport = it.transport || null;
+      hit.group_reasons = it.group_reasons || [];
+    }
   }));
 
   if (window.XXMap) window.XXMap.destroy();
@@ -933,12 +1206,22 @@ async function renderStaticMap(box) {
     const pts = (m.points || []).map((p) => ({ ...p }));
     (DATA.days || []).forEach((d) => d.items.forEach((it) => {
       const hit = pts.find((p) => p.name === it.name && p.day === d.day_index);
-      if (hit) { hit.time = it.start_time; hit.memo = it.memo || ""; }
+      if (hit) {
+        hit.time = it.start_time;
+        hit.memo = it.memo || "";
+        hit.item_id = it.item_id;
+        hit.transport = it.transport || null;
+        hit.group_reasons = it.group_reasons || [];
+      }
     }));
     if (pts.length && window.XXMap && typeof window.XXMap.initVector === "function") {
       MAP_MODE = "vector";
       MAP_POINTS = pts;
-      window.XXMap.initVector(box, { points: pts, city: DATA.city || "", day: DAY });
+      window.XXMap.initVector(box, {
+        points: pts,
+        city: (DATA.request && DATA.request.destination) || DATA.city || "",
+        day: DAY,
+      });
       return;
     }
     const why = m.reason === "NO_AMAP_KEY" || m.reason === "NO_JS_KEY"

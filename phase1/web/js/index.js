@@ -1053,40 +1053,46 @@ function getCurrentWorkspaceMode() {
 }
 
 function detectTripMode(trip, modeMap) {
+  if (trip && trip.is_group) return "group";
   if (trip && trip.trip_id && modeMap[trip.trip_id]) return modeMap[trip.trip_id];
   if (trip && (trip.title || "").includes("同行")) return "group";
   return "solo";
 }
 
-/* ---------- 左侧边栏“最近行程”列表（单人/多人各自隔离展示） ---------- */
+/* ---------- 左侧边栏“最近行程”列表（单人 / 多人统一展示，多人行程带专属「多人偏好*」小标记） ---------- */
 async function loadRecent() {
   try {
-    const wsMode = getCurrentWorkspaceMode();
     const titleEl = document.querySelector(".sidebar-section-title");
     if (titleEl) {
-      titleEl.textContent = wsMode === "group" ? "最近同行行程" : "最近单人行程";
+      titleEl.textContent = currentLang === "en" ? "Recent Trips" : "最近行程";
     }
     const r = await API.list(30);
     const modeMap = readTripModes();
-    const rows = (r.trips || []).filter((t) => detectTripMode(t, modeMap) === wsMode).slice(0, 12);
+    const rows = (r.trips || []).slice(0, 15);
     if (!rows.length) {
-      $("recent").innerHTML = wsMode === "group"
-        ? `<div class="sidebar-empty">还没有多人同游记录<br>建组或加入同行组即可开始</div>`
-        : `<div class="sidebar-empty">还没有单人规划记录<br>在右侧说一句话即可开始</div>`;
+      $("recent").innerHTML = `<div class="sidebar-empty">还没有规划记录<br>在右侧说一句话或录入成员偏好即可开始</div>`;
       return;
     }
 
     $("recent").innerHTML = rows.map((t) => {
+      const isGroup = detectTripMode(t, modeMap) === "group";
       const metaParts = [];
+      if (isGroup && t.people) metaParts.push(`${t.people}人`);
       if (t.days) metaParts.push(`${t.days}天`);
       if (t.total_cost) metaParts.push(`¥${t.total_cost}`);
       else if (t.start_date) metaParts.push(t.start_date.slice(5));
       const initial = (t.city || t.title || "行").slice(0, 1);
+      const groupBadge = isGroup
+        ? `<span class="sidebar-trip-badge" title="多人偏好规划行程">多人偏好✦</span>`
+        : "";
       return `
-      <div class="sidebar-trip recent-item" data-id="${esc(t.trip_id)}" tabindex="0" role="button">
-        <span class="sidebar-trip-ico" aria-hidden="true">${esc(initial)}</span>
+      <div class="sidebar-trip recent-item ${isGroup ? "is-group" : ""}" data-id="${esc(t.trip_id)}" data-mode="${isGroup ? "group" : "solo"}" tabindex="0" role="button">
+        <span class="sidebar-trip-ico ${isGroup ? "is-group" : ""}" aria-hidden="true">${esc(initial)}</span>
         <span class="sidebar-trip-info">
-          <span class="sidebar-trip-title">${esc(t.title || t.city || "未命名行程")}</span>
+          <span class="sidebar-trip-title-row">
+            <span class="sidebar-trip-title">${esc(t.title || t.city || "未命名行程")}</span>
+            ${groupBadge}
+          </span>
           <span class="sidebar-trip-meta">${esc(metaParts.join(" · ") || "查看行程")}</span>
         </span>
         <button type="button" class="sidebar-trip-del recent-del" data-del="${esc(t.trip_id)}" title="删除这条记录" aria-label="删除这条记录">✕</button>
@@ -1095,7 +1101,8 @@ async function loadRecent() {
 
     $("recent").querySelectorAll(".recent-item").forEach((el) => {
       const openTrip = () => {
-        location.href = `/plan.html?trip=${encodeURIComponent(el.dataset.id)}`;
+        const from = el.dataset.mode === "group" ? "group" : "solo";
+        location.href = `/plan.html?trip=${encodeURIComponent(el.dataset.id)}&from=${from}`;
       };
       el.onclick = (ev) => {
         if (ev.target.closest("[data-del]")) return;

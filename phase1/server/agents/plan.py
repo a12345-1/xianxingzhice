@@ -84,11 +84,40 @@ def _fmt(minutes: int) -> str:
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
 
+TASTE_KEYWORDS = {
+    "辣": ("辣", "川", "湘", "火锅", "串串", "钵钵鸡", "毛血旺", "小龙虾", "江湖菜", "冒菜"),
+    "清淡": ("清淡", "杭帮", "粤", "本帮", "早茶", "茶", "粥", "面", "素", "江鲜", "汤", "煲"),
+    "甜": ("甜", "糖水", "点心", "糕", "茶点", "奶茶", "冰", "豆花"),
+    "海鲜": ("海鲜", "鱼", "虾", "蟹", "生蚝", "贝", "水产"),
+    "素食": ("素", "斋", "茶馆", "禅", "蔬"),
+}
+
+
 def _match(poi: dict, need: dict) -> bool:
     tags = set((poi.get("tags") or "").split(";"))
     if tags & set(need.get("avoid") or []):
         return False
+    # 饮食忌口过滤：过敏与忌口出现一次即全组避开
+    avoid_foods = [a.strip() for a in (need.get("avoid_foods") or []) if a and a.strip()]
+    if avoid_foods and poi.get("type") == "food":
+        hay = (poi.get("name") or "") + " " + (poi.get("tags") or "")
+        for a in avoid_foods:
+            if a in hay:
+                return False
     return True
+
+
+def _food_taste_bonus(poi: dict, tastes: list) -> float:
+    """按合并后的口味偏好（前二）给餐厅加分，排在第一的权重更高。"""
+    if not tastes:
+        return 0.0
+    hay = (poi.get("name") or "") + " " + (poi.get("tags") or "")
+    score = 0.0
+    for idx, t in enumerate(tastes[:2]):
+        kws = TASTE_KEYWORDS.get(t, (t,))
+        if any(k in hay for k in kws):
+            score += 2.2 if idx == 0 else 1.2
+    return score
 
 
 def parse_hours(text: str):
@@ -118,10 +147,38 @@ def earliest(poi: dict) -> int:
     return rng[0] if rng else 0
 
 
+SPOT_TYPE_KEYWORDS = {
+    "自然": ("自然", "湖", "山", "公园", "湿地", "植物", "江", "海", "溪", "园", "风景区", "森林", "岛"),
+    "夜景": ("夜景", "夜游", "灯光", "江景", "古街", "步行街", "塔", "夜市", "外滩", "洪崖洞", "大唐不夜城"),
+    "人文": ("人文", "历史", "古迹", "博物馆", "寺", "书院", "故居", "古镇", "老街", "城墙", "遗迹", "祠", "堂"),
+    "美食": ("美食", "小吃", "老字号", "街", "夜市", "茶馆", "餐"),
+    "拍照": ("拍照", "网红", "打卡", "艺术", "美术馆", "古镇", "文创", "街区", "观景", "塔"),
+    "购物": ("购物", "商圈", "步行街", "太古里", "春熙路", "市集", "百货", "老街"),
+    "亲子": ("亲子", "动物", "熊猫", "公园", "科技", "海洋", "乐园", "博物馆", "休闲"),
+}
+
+
 def _score(poi: dict, need: dict) -> float:
-    """候选排序分：兴趣匹配 + 高德评分（评分越高越靠前）。"""
-    tags = set((poi.get("tags") or "").split(";"))
-    hit = sum(2 for t in need.get("interests") or [] if t in tags)
+    """候选排序分：兴趣匹配（含多人全体成员偏好加权） + 高德评分（评分越高越靠前）。"""
+    tags_raw = (poi.get("tags") or "")
+    tags = set(tags_raw.split(";"))
+    hay = (poi.get("name") or "") + " " + tags_raw + " " + (poi.get("intro") or "")
+    hit = sum(2.2 for t in need.get("interests") or [] if t in tags or any(k in hay for k in SPOT_TYPE_KEYWORDS.get(t, (t,))))
+
+    # 多人行程：额外统计每位成员的独立想看偏好，让少数人偏好也有机会脱颖而出
+    grp = need.get("group") or {}
+    members = grp.get("members_detail") or []
+    if members and poi.get("type") == "attraction":
+        member_hits = 0
+        for mem in members:
+            stypes = ((mem.get("prefs") or {}).get("spot_types") or [])
+            if any(st in tags or any(k in hay for k in SPOT_TYPE_KEYWORDS.get(st, (st,))) for st in stypes):
+                member_hits += 1
+        hit += min(member_hits * 1.1, 4.5)
+        if need.get("mobility") == "less_walk":
+            if any(w in hay for w in ("平缓", "休闲", "室内", "博物馆", "艺术", "古镇", "公园", "游船")):
+                hit += 1.2
+
     rating = float(poi.get("rating") or 0)
     # 评分 4.0 起算，最多加 3 分，避免评分把兴趣完全压掉
     bonus = max(0.0, min((rating - 4.0) * 3, 3.0)) if rating else 0.0
@@ -144,6 +201,10 @@ def _plan_local(need: dict, pois: list, days: int) -> list:
 
     used, out = set(), []
     n_points = PACE_POINTS.get(need.get("pace", "normal"), 3)
+    if need.get("mobility") == "less_walk":
+        n_points = min(n_points, 2)
+    tastes = need.get("tastes") or []
+    avoid_foods = [a for a in (need.get("avoid_foods") or []) if a]
 
     for d in range(1, days + 1):
         area, cands = ranked[(d - 1) % len(ranked)]
@@ -156,9 +217,12 @@ def _plan_local(need: dict, pois: list, days: int) -> list:
 
         area_foods = [p for p in foods if p["area"] == area and p["id"] not in used] or \
                      [p for p in foods if p["id"] not in used]
-        # 离当天第一个景点近的餐馆优先，避免午饭安排在 70 分钟车程外
+        # 离当天第一个景点近的餐馆优先，同时兼顾多人合并后的口味偏好（前二）
         anchor = picks[0]
-        area_foods = sorted(area_foods, key=lambda p: _km(anchor, p))
+        area_foods = sorted(
+            area_foods,
+            key=lambda p: _km(anchor, p) - _food_taste_bonus(p, tastes) * 1.4,
+        )
         lunch_pool = [p for p in area_foods if open_at(p, 12 * 60)] or area_foods
         dinner_pool = [p for p in area_foods if open_at(p, 18 * 60)]
 
@@ -169,7 +233,10 @@ def _plan_local(need: dict, pois: list, days: int) -> list:
         lunch = lunch_pool[0] if lunch_pool else None
         if lunch:
             lt = max(t, LUNCH_EARLIEST, earliest(lunch))
-            items.append(_entry(lunch, lt))
+            le = _entry(lunch, lt, meal="lunch")
+            if avoid_foods and not le["note"]:
+                le["note"] = "全组点餐避开：" + "、".join(avoid_foods)
+            items.append(le)
             t = lt + lunch["stay_min"] + BUFFER_MIN
         for p in picks[1:]:
             start = max(t, earliest(p))
@@ -181,7 +248,10 @@ def _plan_local(need: dict, pois: list, days: int) -> list:
         if dinner:
             dt = max(t, 18 * 60, earliest(dinner))
             if dt <= 20 * 60:
-                items.append(_entry(dinner, dt))
+                de = _entry(dinner, dt, meal="dinner")
+                if avoid_foods and not de["note"]:
+                    de["note"] = "全组点餐避开：" + "、".join(avoid_foods)
+                items.append(de)
                 t = dt + dinner["stay_min"]
 
         if d < days and hotels:
@@ -332,8 +402,9 @@ def _plan_guarded(need: dict, pois: list, days: int):
             d = raw["days"][idx - 1]
         d = d or {}
 
+        max_spots = 2 if (need.get("pace") == "slow" or need.get("mobility") == "less_walk") else 3
         spots, foods, hotel = [], [], None
-        for name in (d.get("spots") or [])[:3]:
+        for name in (d.get("spots") or [])[:max_spots]:
             poi = lookup(name)
             if not poi:
                 if name:
@@ -601,7 +672,22 @@ def _plan_guarded(need: dict, pois: list, days: int):
             fixes.append("预算 ¥%d 仍压不到 ¥%d 以内（约 ¥%d），建议加预算或减少天数"
                          % (int(real), limit, int(real)))
 
-    return plan, {"source": "llm+guard", "note": note, "fixes": fixes}
+    # 保留模型输出的逐点多人归因标签（matches: {地点名: [理由1, ...]}）
+    item_matches = {}
+    if isinstance(raw.get("matches"), dict):
+        for k, v in raw["matches"].items():
+            if not k:
+                continue
+            if isinstance(v, list):
+                cleaned = [str(x).strip() for x in v if str(x).strip()]
+            elif isinstance(v, str) and v.strip():
+                cleaned = [v.strip()]
+            else:
+                cleaned = []
+            if cleaned:
+                item_matches[str(k).strip()] = cleaned[:3]
+
+    return plan, {"source": "llm+guard", "note": note, "fixes": fixes, "item_matches": item_matches}
 
 
 # ---- 一天的固定时间窗 ----

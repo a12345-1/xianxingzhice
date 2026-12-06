@@ -2,70 +2,921 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <title>行程手册 · 闲行智策</title>
-<link rel="stylesheet" href="/css/app.css" />
+<link rel="preconnect" href="https://fonts.loli.net" crossorigin />
+<link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@500;600;700&display=swap" />
 <style>
-  :root { --ink: #0F172A; --sub2: #64748B; --line2: #E2E8F0; }
+  /* ==========================================================================
+     闲行智策 · 行程手册（编辑风 A4 印刷规范 × 现代卡片微交互）
+     三色克制：墨 #1A1A1C / 灰 #64748B / 品牌墨绿 #0F766E，宣纸底 #FCFBF8
+     ========================================================================== */
+  :root {
+    --hb-ink: #1A1A1C;
+    --hb-ink-2: #334155;
+    --hb-sub: #64748B;
+    --hb-faint: #94A3B8;
+    --hb-line: #E2DFD7;
+    --hb-line-soft: #ECEAE3;
+    --hb-brand: #0F766E;
+    --hb-brand-soft: rgba(15, 118, 110, 0.08);
+    --hb-amber: #B45309;
+    --hb-amber-soft: rgba(217, 119, 6, 0.09);
+    --hb-indigo: #4F46E5;
+    --hb-indigo-soft: rgba(99, 102, 241, 0.09);
+    --hb-sky: #0284C7;
+    --hb-sky-soft: rgba(2, 132, 199, 0.09);
+    --hb-paper: #FCFBF8;
+    --hb-card: #F5F4EE;
+    --hb-map: #F3F1EA;
+    --hb-canvas: #EBE9E2;
+    --hb-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
+    --hb-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
   body {
-    background:
-      radial-gradient(ellipse 65% 50% at 22% 10%, rgba(14, 165, 233, 0.055) 0%, transparent 65%),
-      #F6F8FB;
-    color: var(--text);
+    background: var(--hb-canvas);
+    color: var(--hb-ink);
+    font-family: var(--hb-sans);
+    -webkit-font-smoothing: antialiased;
+    padding: 0 16px 64px;
   }
-  html[data-theme="dark"] body { background: #111113; }
-  .hb { max-width: 860px; margin: 0 auto; padding: 16px 16px 80px; }
+  body.is-embed {
+    background: #F4F5F7;
+    padding: 12px 14px 36px;
+  }
+
+  /* 顶部独立工具栏（嵌入 plan.html 模态框时自动隐藏，彻底告别双工具栏） */
   .hb-tools {
-    position: sticky; top: 0; z-index: 5;
-    background: var(--glass-bg);
-    -webkit-backdrop-filter: saturate(180%) blur(24px);
-    backdrop-filter: saturate(180%) blur(24px);
-    padding: 12px 16px; margin: -16px -16px 20px;
-    border-radius: 0 0 20px 20px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05), 0 0.5px 0 var(--glass-border);
-    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    margin: 0 -16px 18px;
+    padding: 12px 20px;
+    background: rgba(252, 251, 248, 0.88);
+    -webkit-backdrop-filter: saturate(180%) blur(18px);
+    backdrop-filter: saturate(180%) blur(18px);
+    border-bottom: 1px solid var(--hb-line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
   }
-  .sheet { background: var(--surface); border-radius: 24px; padding: 34px 40px 40px; margin-bottom: 18px; box-shadow: var(--shadow-card); }
-  .cover h1 { font-size: 30px; margin: 0 0 8px; letter-spacing: -0.025em; }
-  .cover .sub { color: var(--sub); font-size: 14px; }
-  .cover .big { margin-top: 26px; font-size: 13px; color: var(--sub); line-height: 1.9; }
-  .cover .badge { display: inline-block; margin-top: 20px; padding: 6px 14px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-text); font-size: 12px; font-weight: 600; }
-  .toc-day { margin-top: 18px; }
-  .toc-day h3 { font-size: 15px; margin: 0 0 4px; }
-  .toc-day .muted { font-size: 12px; }
-  .toc-day ol { margin: 6px 0 0 18px; padding: 0; font-size: 13px; color: var(--text); line-height: 1.8; }
-  .day-head { display: flex; align-items: baseline; gap: 12px; border-bottom: 0.5px solid var(--hairline); padding-bottom: 8px; margin-bottom: 14px; }
-  .day-head .d { font-size: 22px; font-weight: 700; color: var(--brand-text); }
-  .day-head .t { font-size: 13px; color: var(--sub); }
-  .leg { font-size: 12px; color: var(--sub); padding: 6px 0 6px 46px; position: relative; }
-  .leg::before { content: "↳"; position: absolute; left: 26px; color: var(--tertiary); }
-  .it { display: flex; gap: 12px; padding: 10px 0; }
-  .it .time { width: 92px; flex: none; font-size: 12.5px; color: var(--sub); padding-top: 2px; font-variant-numeric: tabular-nums; }
-  .it .body { flex: 1; }
-  .it .name { font-size: 15px; font-weight: 600; }
-  .it .kind { display: inline-block; margin-left: 8px; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; background: var(--surface-secondary); color: var(--sub); }
-  .it .memo { font-size: 12.5px; color: var(--sub); margin-top: 3px; line-height: 1.6; }
-  .it.transport .name { color: var(--brand-text); }
-  .foot { text-align: center; color: var(--tertiary); font-size: 11px; margin-top: 8px; }
+  body.is-embed .hb-tools { display: none !important; }
+
+  .hb-tools-left,
+  .hb-tools-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .hb-tools-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 14.5px;
+    color: var(--hb-ink);
+    text-decoration: none;
+  }
+  .hb-tools-mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: var(--hb-ink);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+  }
+  .hb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid var(--hb-ink);
+    background: var(--hb-ink);
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: opacity 0.16s ease, transform 0.16s ease, background 0.16s ease;
+  }
+  .hb-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .hb-btn:disabled { opacity: 0.55; cursor: wait; transform: none; }
+  .hb-btn.ghost {
+    background: #fff;
+    color: var(--hb-ink);
+    border-color: var(--hb-line);
+  }
+  .hb-btn.ghost:hover { background: var(--hb-card); }
+  .hb-btn.teal {
+    background: var(--hb-brand);
+    border-color: var(--hb-brand);
+    color: #fff;
+  }
+
+  /* 屏幕快捷锚点栏 + 打印提示（打印时自动隐藏） */
+  .hb-wrap {
+    max-width: 210mm;
+    margin: 0 auto;
+  }
+  .hb-day-tabs {
+    position: sticky;
+    top: 64px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    margin: 0 0 14px;
+    background: rgba(255, 255, 255, 0.88);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--hb-line);
+    border-radius: 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  body.is-embed .hb-day-tabs { top: 0; }
+  .hb-day-tabs::-webkit-scrollbar { display: none; }
+  .hb-tab {
+    flex: none;
+    border: none;
+    background: transparent;
+    color: var(--hb-sub);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 6px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease;
+    white-space: nowrap;
+  }
+  .hb-tab:hover { background: var(--hb-card); color: var(--hb-ink); }
+  .hb-tab.on {
+    background: var(--hb-ink);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .hb-print-tip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    border-radius: 12px;
+    background: rgba(15, 118, 110, 0.06);
+    border: 1px solid rgba(15, 118, 110, 0.18);
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: #115E59;
+  }
+  .hb-print-tip svg { flex-shrink: 0; }
+  .hb-print-tip strong { font-weight: 700; }
+
+  /* ==========================================================================
+     A4 宣纸单页（封面 1 页 + 每天 1 页 + 行前贴士与预算速览 1 页）
+     ========================================================================== */
+  .sheet {
+    width: 100%;
+    min-height: 274mm;
+    margin: 0 auto 22px;
+    padding: 16mm 17mm 14mm;
+    background: var(--hb-paper);
+    border: 1px solid rgba(26, 26, 28, 0.06);
+    border-radius: 10px;
+    box-shadow: 0 12px 34px -14px rgba(15, 23, 42, 0.12), 0 1px 2px rgba(15, 23, 42, 0.05);
+    display: flex;
+    flex-direction: column;
+    scroll-margin-top: 124px;
+  }
+  body.is-embed .sheet {
+    min-height: auto;
+    padding: 28px 32px 26px;
+    scroll-margin-top: 64px;
+  }
+
+  /* ---------- 封面（无总览抽象地图，极简编辑风 + 行程目录直览） ---------- */
+  .cover-kicker {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 10.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--hb-faint);
+    border-bottom: 1px solid var(--hb-line);
+    padding-bottom: 10px;
+  }
+  .cover-kicker i { font-style: normal; color: var(--hb-sub); letter-spacing: 0.08em; }
+  .cover h1 {
+    font-family: var(--hb-serif);
+    font-weight: 600;
+    font-size: 46px;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    margin: 34px 0 0;
+    color: var(--hb-ink);
+  }
+  .cover h1 small {
+    display: block;
+    font-family: var(--hb-sans);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    color: var(--hb-brand);
+    margin-top: 10px;
+  }
+  .cover-route {
+    margin: 14px 0 0;
+    font-size: 14px;
+    color: var(--hb-sub);
+  }
+  .cover-route em { font-style: normal; color: var(--hb-ink); font-weight: 600; }
+
+  .cover-meta {
+    margin-top: 26px;
+    border-top: 1px solid var(--hb-line);
+    border-bottom: 1px solid var(--hb-line);
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr 1.35fr;
+  }
+  .cover-meta > div {
+    padding: 15px 14px 14px 0;
+    border-right: 1px solid var(--hb-line);
+  }
+  .cover-meta > div + div { padding-left: 16px; }
+  .cover-meta > div:last-child { border-right: 0; padding-right: 0; }
+  .cover-meta span {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: var(--hb-faint);
+    margin-bottom: 6px;
+  }
+  .cover-meta strong {
+    font-family: var(--hb-serif);
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--hb-ink);
+  }
+  .cover-meta strong small {
+    display: block;
+    font-family: var(--hb-sans);
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--hb-sub);
+    margin-top: 3px;
+  }
+
+  /* 多人同游折中摘要卡（仅多人行程展示） */
+  .cover-group-box {
+    margin-top: 20px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: var(--hb-brand-soft);
+    border: 1px solid rgba(15, 118, 110, 0.20);
+  }
+  .cover-group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .cover-group-head strong {
+    font-size: 12.5px;
+    color: var(--hb-brand);
+    letter-spacing: 0.04em;
+  }
+  .cover-group-head span { font-size: 11.5px; color: var(--hb-sub); }
+  .cover-group-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .cover-group-tags i {
+    font-style: normal;
+    font-size: 11.5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--hb-paper);
+    border: 1px solid rgba(15, 118, 110, 0.18);
+    color: var(--hb-ink-2);
+  }
+
+  .cover-lede {
+    margin: 22px 0 0;
+    font-family: var(--hb-serif);
+    font-size: 14px;
+    line-height: 1.95;
+    color: #3F3F46;
+  }
+
+  /* 封面内置日程目录索引（替代原来多余的空白目录页） */
+  .cover-index {
+    margin-top: 26px;
+    border-top: 1px solid var(--hb-line);
+  }
+  .cover-index-row {
+    display: grid;
+    grid-template-columns: 44px 1fr auto;
+    align-items: baseline;
+    gap: 10px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--hb-line-soft);
+  }
+  .cover-index-row .d {
+    font-family: var(--hb-serif);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--hb-brand);
+  }
+  .cover-index-row .th {
+    font-size: 13px;
+    color: var(--hb-ink);
+    font-weight: 500;
+  }
+  .cover-index-row .th em {
+    display: block;
+    font-style: normal;
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--hb-sub);
+    margin-top: 2px;
+  }
+  .cover-index-row .n {
+    font-size: 11.5px;
+    color: var(--hb-sub);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .cover-foot {
+    margin-top: auto;
+    padding-top: 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+    font-size: 10.5px;
+    color: var(--hb-faint);
+    line-height: 1.6;
+  }
+  .cover-foot b {
+    display: block;
+    font-family: var(--hb-serif);
+    font-size: 13px;
+    color: var(--hb-ink);
+    margin-bottom: 4px;
+  }
+
+  /* ---------- 每日行程页 ---------- */
+  .day-head {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--hb-line);
+  }
+  .day-head .d {
+    font-family: var(--hb-serif);
+    font-size: 36px;
+    line-height: 1;
+    font-weight: 600;
+    color: var(--hb-brand);
+    letter-spacing: -0.02em;
+  }
+  .day-head .when {
+    font-size: 13px;
+    color: var(--hb-sub);
+  }
+  .day-head .when b { font-weight: 650; color: var(--hb-ink); }
+  .day-head-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .day-pill {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--hb-card);
+    border: 1px solid var(--hb-line-soft);
+    color: var(--hb-ink-2);
+  }
+  .day-pill.warn {
+    background: var(--hb-amber-soft);
+    border-color: rgba(217, 119, 6, 0.24);
+    color: var(--hb-amber);
+  }
+  .day-head .count {
+    margin-left: auto;
+    font-size: 11.5px;
+    color: var(--hb-faint);
+    letter-spacing: 0.04em;
+  }
+
+  .day-title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 12px 0 10px;
+  }
+  .day-title {
+    margin: 0;
+    font-family: var(--hb-serif);
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--hb-ink);
+  }
+  .day-sub-tip {
+    font-size: 11.5px;
+    color: var(--hb-sub);
+  }
+
+  /* 当日专属矢量路线地图（清晰直观 + 站名标签 + 里程统计） */
+  .hb-map-wrap {
+    margin: 0 0 14px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .hb-map-box {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--hb-map);
+    border: 1px solid var(--hb-line);
+  }
+  .hb-map-box svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .hb-map-badge {
+    position: absolute;
+    left: 10px;
+    bottom: 8px;
+    font-size: 9.5px;
+    letter-spacing: 0.06em;
+    color: var(--hb-sub);
+    background: rgba(252, 251, 248, 0.90);
+    border: 1px solid rgba(26, 26, 28, 0.07);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .hb-map-caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 7px;
+    font-size: 11.5px;
+    color: var(--hb-sub);
+  }
+  .hb-map-caption strong { color: var(--hb-ink); font-weight: 600; }
+  .hb-map-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 10.5px;
+    color: var(--hb-faint);
+  }
+  .hb-map-legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .hb-map-legend i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1.5px solid var(--hb-brand);
+    background: var(--hb-paper);
+  }
+  .hb-map-legend i.food { border-color: var(--hb-amber); }
+  .hb-map-legend i.hotel { border-radius: 2px; border-color: var(--hb-indigo); }
+
+  /* 每日时间轴 × 圆周旅迹高定卡片流 */
+  .hb-timeline {
+    margin-top: 4px;
+    flex: 1;
+  }
+  .hb-leg-row {
+    display: grid;
+    grid-template-columns: 58px 20px 1fr;
+    align-items: center;
+  }
+  .hb-leg-rail {
+    position: relative;
+    height: 100%;
+    min-height: 26px;
+  }
+  .hb-leg-rail::before {
+    content: "";
+    position: absolute;
+    left: 9px;
+    top: 0;
+    bottom: 0;
+    width: 1.5px;
+    background: #D4D1C7;
+  }
+  .hb-leg-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 0 3px 4px;
+    font-size: 11.5px;
+    color: var(--hb-sub);
+  }
+  .hb-leg-pill svg { color: var(--hb-faint); flex-shrink: 0; }
+  .hb-leg-fare { color: var(--hb-ink-2); font-weight: 500; }
+
+  .hb-stop {
+    display: grid;
+    grid-template-columns: 58px 20px 1fr;
+    align-items: stretch;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .hb-stop-time {
+    padding-top: 10px;
+    padding-right: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--hb-ink);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+  }
+  .hb-stop-time span {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 400;
+    color: var(--hb-faint);
+    margin-top: 2px;
+  }
+  .hb-stop-rail {
+    position: relative;
+  }
+  .hb-stop-rail::before {
+    content: "";
+    position: absolute;
+    left: 9px;
+    top: 0;
+    bottom: 0;
+    width: 1.5px;
+    background: #D4D1C7;
+  }
+  .hb-stop.is-first .hb-stop-rail::before { top: 18px; }
+  .hb-stop.is-last .hb-stop-rail::before { bottom: auto; height: 18px; }
+  .hb-stop-dot {
+    position: absolute;
+    left: 4px;
+    top: 13px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--hb-paper);
+    border: 2px solid var(--hb-brand);
+  }
+  .hb-stop.is-food .hb-stop-dot { border-color: var(--hb-amber); }
+  .hb-stop.is-hotel .hb-stop-dot { border-radius: 3px; border-color: var(--hb-indigo); }
+  .hb-stop.is-transport .hb-stop-dot { border-color: var(--hb-sky); }
+
+  .hb-stop-body {
+    padding: 6px 0 12px 4px;
+  }
+  .hb-stop-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .hb-stop-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--hb-brand-soft);
+    color: var(--hb-brand);
+  }
+  .hb-stop.is-food .hb-stop-ico { background: var(--hb-amber-soft); color: var(--hb-amber); }
+  .hb-stop.is-hotel .hb-stop-ico { background: var(--hb-indigo-soft); color: var(--hb-indigo); }
+  .hb-stop.is-transport .hb-stop-ico { background: var(--hb-sky-soft); color: var(--hb-sky); }
+
+  .hb-stop-title-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+  .hb-stop-kind {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--hb-brand);
+    margin-bottom: 1px;
+  }
+  .hb-stop.is-food .hb-stop-kind { color: var(--hb-amber); }
+  .hb-stop.is-hotel .hb-stop-kind { color: var(--hb-indigo); }
+  .hb-stop.is-transport .hb-stop-kind { color: var(--hb-sky); }
+
+  .hb-stop-name {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--hb-ink);
+    line-height: 1.35;
+  }
+  .hb-stop-cost {
+    flex-shrink: 0;
+    text-align: right;
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--hb-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .hb-stop-cost small {
+    display: block;
+    font-size: 10px;
+    font-weight: 400;
+    color: var(--hb-faint);
+  }
+
+  /* 仿圆周旅迹：柔和圆角提示与详情卡 */
+  .hb-tip-box {
+    margin: 7px 0 0 44px;
+    padding: 9px 13px;
+    border-radius: 10px;
+    background: var(--hb-card);
+    border: 1px solid var(--hb-line-soft);
+  }
+  .hb-tip-time {
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--hb-ink-2);
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 3px;
+  }
+  .hb-tip-text {
+    font-size: 11.8px;
+    line-height: 1.65;
+    color: var(--hb-sub);
+  }
+  .hb-tip-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+  }
+  .hb-tip-tag {
+    font-size: 10.5px;
+    padding: 1.5px 7px;
+    border-radius: 999px;
+    background: var(--hb-paper);
+    border: 1px solid var(--hb-line);
+    color: var(--hb-ink-2);
+  }
+  .hb-tip-tag.warn {
+    background: #FFFBEB;
+    border-color: rgba(217, 119, 6, 0.28);
+    color: #92400E;
+  }
+  .hb-tip-tag.group {
+    background: rgba(15, 118, 110, 0.08);
+    border-color: rgba(15, 118, 110, 0.24);
+    color: #0F766E;
+    font-weight: 600;
+  }
+
+  /* 页脚三列 */
+  .sheet-foot {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--hb-line);
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    font-size: 10px;
+    color: var(--hb-faint);
+  }
+  .sheet-foot .sum {
+    color: var(--hb-brand);
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .sheet-foot .note { flex: 1; text-align: center; }
+  .sheet-foot .page { font-variant-numeric: tabular-nums; }
+
+  /* ---------- 末页：预算总览与行前贴士 ---------- */
+  .hb-budget-card {
+    padding: 16px 18px;
+    border-radius: 12px;
+    background: var(--hb-card);
+    border: 1px solid var(--hb-line-soft);
+    margin: 14px 0 20px;
+    break-inside: avoid;
+  }
+  .hb-budget-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .hb-budget-top strong {
+    font-family: var(--hb-serif);
+    font-size: 24px;
+    color: var(--hb-ink);
+  }
+  .hb-budget-top span { font-size: 12px; color: var(--hb-sub); }
+  .hb-budget-bar {
+    height: 8px;
+    border-radius: 999px;
+    overflow: hidden;
+    display: flex;
+    gap: 2px;
+    background: var(--hb-line-soft);
+    margin-bottom: 12px;
+  }
+  .hb-budget-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .hb-bcat {
+    background: var(--hb-paper);
+    border: 1px solid var(--hb-line-soft);
+    border-radius: 9px;
+    padding: 9px 11px;
+  }
+  .hb-bcat-k {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--hb-sub);
+    margin-bottom: 4px;
+  }
+  .hb-bcat-k i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .hb-bcat-v { font-size: 14px; font-weight: 700; color: var(--hb-ink); font-variant-numeric: tabular-nums; }
+  .hb-bcat-p { font-size: 10.5px; color: var(--hb-faint); margin-left: 4px; font-weight: 400; }
+
+  .hb-sec-h3 {
+    font-family: var(--hb-serif);
+    font-size: 16px;
+    font-weight: 600;
+    margin: 18px 0 10px;
+    color: var(--hb-ink);
+  }
+  .hb-pack-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+  }
+  .hb-pack-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--hb-ink-2);
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--hb-card);
+  }
+  .hb-pack-box {
+    width: 13px;
+    height: 13px;
+    border-radius: 3px;
+    border: 1.5px solid var(--hb-sub);
+    flex-shrink: 0;
+  }
+  .hb-notes-list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 12.5px;
+    line-height: 1.85;
+    color: var(--hb-ink-2);
+  }
+  .hb-notes-list li + li { margin-top: 4px; }
+  .hb-ai-note {
+    margin-top: 14px;
+    padding: 13px 16px;
+    border-left: 3px solid var(--hb-brand);
+    border-radius: 0 10px 10px 0;
+    background: var(--hb-brand-soft);
+    font-size: 12.5px;
+    line-height: 1.8;
+    color: var(--hb-ink-2);
+  }
+
+  /* 响应式 */
+  @media (max-width: 680px) {
+    .sheet, body.is-embed .sheet { padding: 20px 16px; min-height: auto; }
+    .cover h1 { font-size: 34px; margin-top: 18px; }
+    .cover-meta { grid-template-columns: 1fr; }
+    .cover-meta > div { border-right: 0; border-bottom: 1px solid var(--hb-line-soft); padding: 10px 0 !important; }
+    .cover-meta > div:last-child { border-bottom: 0; }
+    .hb-budget-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hb-pack-grid { grid-template-columns: 1fr; }
+    .hb-tip-box { margin-left: 0; }
+  }
+
+  /* ==========================================================================
+     打印 / 另存为 PDF 精准排版（强制亮色宣纸，保留地图与色阶，不切卡）
+     ========================================================================== */
+  @page {
+    size: A4;
+    margin: 14mm 15mm;
+  }
   @media print {
-    body { background: #fff; }
-    .hb { max-width: none; padding: 0; }
-    .hb-tools { display: none; }
-    .sheet { box-shadow: none; border-radius: 0; padding: 0 0 10mm; margin: 0; page-break-after: always; }
-    .sheet:last-child { page-break-after: auto; }
-    @page { size: A4; margin: 16mm 18mm; }
+    html, body {
+      background: #FFFFFF !important;
+      color: #1A1A1C !important;
+      padding: 0 !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .hb-tools,
+    .hb-day-tabs,
+    .hb-print-tip {
+      display: none !important;
+    }
+    .hb-wrap { max-width: none; }
+    .sheet {
+      width: auto !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      background: #FFFFFF !important;
+      break-after: page;
+      page-break-after: always;
+    }
+    .sheet:last-child {
+      break-after: auto;
+      page-break-after: auto;
+    }
+    .hb-map-wrap,
+    .hb-stop,
+    .hb-tip-box,
+    .hb-budget-card,
+    .cover-group-box {
+      break-inside: avoid;
+      page-break-inside: avoid;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    a { text-decoration: none; color: inherit; }
   }
 </style>
 </head>
 <body>
-<div class="hb">
-  <div class="hb-tools">
-    <button class="btn" id="print">打印 / 存为 PDF</button>
-    <a class="btn ghost" href="#" id="back">返回行程</a>
-    <span class="muted" id="hint">建议在打印对话框里选「另存为 PDF」，边距选默认</span>
-  </div>
-  <div id="sheets"></div>
-</div>
-<script src="/js/handbook.js"></script>
+  <!-- 独立打开时的顶部工具栏（嵌入弹窗时自动隐藏） -->
+  <header class="hb-tools" id="hb-tools">
+    <div class="hb-tools-left">
+      <a class="hb-tools-brand" href="#" id="back-brand">
+        <span class="hb-tools-mark" aria-hidden="true">闲</span>
+        <span>行程手册</span>
+      </a>
+      <a class="hb-btn ghost" href="#" id="back">← 返回行程编辑</a>
+    </div>
+    <div class="hb-tools-right">
+      <button type="button" class="hb-btn ghost" id="export-png">导出高清长图 (PNG)</button>
+      <button type="button" class="hb-btn teal" id="print">打印 / 存为 PDF</button>
+    </div>
+  </header>
+
+  <main class="hb-wrap">
+    <!-- 屏幕预览：按天快捷切换胶囊栏 + 打印建议提示 -->
+    <nav class="hb-day-tabs" id="hb-day-tabs" aria-label="按天切换手册"></nav>
+    <div class="hb-print-tip" id="hb-print-tip">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      <div>
+        <strong>导出建议：</strong>打印 / 存为 PDF 时请选择目标「另存为 PDF」、缩放选「100% / 默认」并勾选「背景图形」，即可按 A4 每天一页完整保留当日路线图与提示卡；发微信群可直接点「导出高清长图」。
+      </div>
+    </div>
+
+    <div id="sheets"></div>
+  </main>
+
+  <script src="/js/handbook.js?v=4"></script>
 </body>
 </html>

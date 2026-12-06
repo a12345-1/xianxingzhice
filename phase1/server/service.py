@@ -325,7 +325,8 @@ def create_trip(need, raw_text="", budget_limit=None):
 
 # ---------------------------------------------------------------- 生成
 def generate(raw_text, day_count, budget_limit, city=None, force=False,
-             days_from_ui=False, start_date=None, people=None, origin=None):
+             days_from_ui=False, start_date=None, people=None, origin=None,
+             group_meta=None):
     """跑完整条链，返回（规格化响应, 各智能体耗时）。"""
     timings = []
 
@@ -350,6 +351,29 @@ def generate(raw_text, day_count, budget_limit, city=None, force=False,
         need["people"] = int(people)
     if origin:
         need["origin"] = origin
+    if group_meta:
+        merged = group_meta.get("merged") or {}
+        if merged.get("pace") in ("slow", "normal", "fast"):
+            need["pace"] = merged["pace"]
+        if merged.get("mobility") == "less_walk":
+            need["mobility"] = "less_walk"
+            need["pace"] = "slow"
+            avoid = list(need.get("avoid") or [])
+            for tag in ("爬山", "长距离步行"):
+                if tag not in avoid:
+                    avoid.append(tag)
+            need["avoid"] = avoid
+        if merged.get("spot_types"):
+            merged_interests = list(merged["spot_types"])
+            for x in need.get("interests") or []:
+                if x not in merged_interests:
+                    merged_interests.append(x)
+            need["interests"] = merged_interests[:3]
+        if merged.get("tastes"):
+            need["tastes"] = list(merged["tastes"])[:2]
+        if merged.get("avoid"):
+            need["avoid_foods"] = list(merged["avoid"])
+        need["group"] = group_meta
     need["force"] = bool(force)
     timings.append({"name": "需求解析", "status": "ok", "ms": _now_ms(t)})
 
@@ -569,6 +593,29 @@ def apply_patch(tid, item_id, action, patch):
                         db.item_update(x["id"], {"start_time": _min_hhmm(m + delta)})
         db.item_update(it["id"], fields)
         return True
+
+    if action == "transport":
+        import json as _json
+        mode = (patch.get("mode") or "").strip().lower()
+        if mode == "auto":
+            db.item_update(it["id"], {"transport_json": None})
+            return {"ok": True, "moved": False}
+        if mode not in spec.VALID_TRANSPORT_MODES:
+            return {"ok": False, "code": "INVALID_INPUT",
+                    "message": "不支持的交通方式，可选：步行、骑行、公交、地铁、打车、自驾"}
+        payload = {"mode": mode}
+        if patch.get("from_prev_min") not in (None, ""):
+            try:
+                payload["from_prev_min"] = max(0, min(600, int(patch["from_prev_min"])))
+            except (TypeError, ValueError):
+                pass
+        if patch.get("fare") not in (None, ""):
+            try:
+                payload["fare"] = max(0, min(99999, int(round(float(patch["fare"])))))
+            except (TypeError, ValueError):
+                pass
+        db.item_update(it["id"], {"transport_json": _json.dumps(payload, ensure_ascii=False)})
+        return {"ok": True, "moved": False}
 
     if action == "reorder":
         target = int(patch.get("seq") or 1)
@@ -1044,6 +1091,8 @@ def route_payload(tid, day=None):
     if not trip:
         return {"segments": [], "reason": "NOT_FOUND"}
 
+    need = trip.get("need") or {}
+    people = int(need.get("people") or need.get("companions") or trip.get("people") or 1)
     rows = sorted(db.items_get(tid), key=lambda x: (x["day_index"], x["seq"]))
     pts = []
     for it in rows:
@@ -1052,8 +1101,13 @@ def route_payload(tid, day=None):
         poi = db.poi_by_id(it.get("poi_id"))
         if not poi or not poi.get("lat"):
             continue
-        pts.append({"day": it["day_index"], "name": it["name"], "type": it["type"],
-                    "seq": it["seq"], "lng": poi["lng"], "lat": poi["lat"]})
+        pts.append({
+            "id": it["id"], "item_id": f"it_{it['id']}",
+            "day": it["day_index"], "name": it["name"], "type": it["type"],
+            "seq": it["seq"],
+            "lng": poi["lng"], "lat": poi["lat"],
+            "transport_json": it.get("transport_json"),
+        })
 
     segments = []
     for i in range(len(pts) - 1):
@@ -1062,12 +1116,23 @@ def route_payload(tid, day=None):
             continue
         o = "%s,%s" % (a["lng"], a["lat"])
         d = "%s,%s" % (b["lng"], b["lat"])
-        mode = "walk" if _km_two((a["lat"], a["lng"]), (b["lat"], b["lng"])) <= 1.2 else "drive"
-        path = amap.direction(o, d, mode) or [[float(a["lng"]), float(a["lat"])],
-                                              [float(b["lng"]), float(b["lat"])]]
-        segments.append({"day": a["day"], "from": a["name"], "to": b["name"],
-                         "from_seq": a.get("seq"), "to_seq": b.get("seq"),
-                         "mode": mode, "real": bool(path) and len(path) > 2, "path": path})
+        tr = spec._transport(a, b)
+        fare = spec._fare(a, b, tr, people=people)
+        amap_mode = "walk" if tr["mode"] in ("walk", "bike") else "drive"
+        path = amap.direction(o, d, amap_mode) or [[float(a["lng"]), float(a["lat"])],
+                                                   [float(b["lng"]), float(b["lat"])]]
+        segments.append({
+            "day": a["day"], "from": a["name"], "to": b["name"],
+            "from_seq": a.get("seq"), "to_seq": b.get("seq"),
+            "to_item_id": b["item_id"],
+            "mode": tr["mode"],
+            "from_prev_min": tr["from_prev_min"],
+            "distance_km": tr["distance_km"],
+            "fare": fare,
+            "custom": bool(tr.get("custom")),
+            "real": bool(path) and len(path) > 2,
+            "path": path,
+        })
 
     return {"segments": segments, "reason": None if segments else "NO_COORDS",
             "amap": bool(getattr(amap, "AMAP_KEY", ""))}

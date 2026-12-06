@@ -258,14 +258,25 @@ def build_group(body: BuildIn):
 
     merged = groups.merge_prefs({"members": members})
     kinds = "、".join(merged.get("spot_types") or [])
-    need_text = ("%s 同行 %d 人" % (body.city, merged["members"])
-                 + ("，想看" + kinds if kinds else ""))
+    tastes = "、".join(merged.get("tastes") or [])
+    need_text = (
+        "%s 同行 %d 人" % (body.city, merged["members"])
+        + ("，想看" + kinds if kinds else "")
+        + ("，口味偏" + tastes if tastes else "")
+        + ("，少走路慢节奏" if merged.get("mobility") == "less_walk" or merged.get("pace") == "slow" else "")
+    )
+    group_meta = {
+        "mode": "build",
+        "merged": merged,
+        "members": [m["name"] for m in members],
+        "members_detail": members,
+    }
     data, _timings = service.generate(
         need_text, int(body.days or 3), body.budget,
         city=body.city, people=merged["members"], start_date=None,
+        days_from_ui=True, group_meta=group_meta,
     )
-    data["meta"]["group"] = {"mode": "build", "merged": merged,
-                             "members": [m["name"] for m in members]}
+    data["meta"]["group"] = group_meta
     return {"ok": True, "trip_id": data["trip_id"], "merged": merged, "data": data}
 
 
@@ -324,13 +335,28 @@ def submit_group(code: str, body: SubmitIn):
         return {"ok": False, "message": r["error"], "trip_code": r.get("trip_code")}
 
     info, merged = r["group"], r["merged"]
-    need_text = "%s 多人同行 %d 人" % (info["city"], merged["members"])
+    kinds = "、".join(merged.get("spot_types") or [])
+    tastes = "、".join(merged.get("tastes") or [])
+    need_text = (
+        "%s 多人同行 %d 人" % (info["city"], merged["members"])
+        + ("，想看" + kinds if kinds else "")
+        + ("，口味偏" + tastes if tastes else "")
+        + ("，少走路慢节奏" if merged.get("mobility") == "less_walk" or merged.get("pace") == "slow" else "")
+    )
+    group_meta = {
+        "mode": "collab",
+        "code": code,
+        "merged": merged,
+        "members": [m["name"] for m in info["members"]],
+        "members_detail": [{"name": m["name"], "prefs": m.get("prefs") or {}} for m in info["members"]],
+    }
     data, timings = service.generate(
         need_text, int(info["days"] or 2), info["budget"],
         city=info["city"], people=merged["members"], start_date=None,
+        days_from_ui=True, group_meta=group_meta,
     )
     groups.mark_submitted(code, data["trip_id"])
-    data["meta"]["group"] = {"code": code, "merged": merged}
+    data["meta"]["group"] = group_meta
     return {"ok": True, "trip_id": data["trip_id"], "merged": merged, "data": data}
 
 
@@ -345,15 +371,26 @@ def save_trip(trip_id: str):
 
 @app.get("/api/trips")
 def list_trips(limit: int = 50):
+    import json as _json
     rows = db.trips_recent(limit)
     out = []
     for r in rows:
+        need = {}
+        try:
+            need = _json.loads(r.get("need_json") or "{}")
+        except Exception:
+            need = {}
+        grp = need.get("group") if isinstance(need, dict) else None
+        is_group = bool(grp)
+        group_members = (grp.get("members") or []) if isinstance(grp, dict) else []
         item = {
             "trip_id": r["code"], "title": r["title"], "city": r["city"],
             "days": r["days"], "start_date": r["start_date"],
             "people": r["people"] or 1, "total_cost": int(r["total_cost"] or 0),
             "budget_limit": r["budget_limit"], "status": r["status"] or "draft",
             "saved_at": r["saved_at"], "updated_at": r["saved_at"],
+            "is_group": is_group,
+            "group_members": group_members,
         }
         # 带一份消费明细，列表里能直接展开看钱花在哪
         try:

@@ -31,7 +31,8 @@ CREATE TABLE IF NOT EXISTS items (
   type TEXT, name TEXT, start_time TEXT,
   duration_min INTEGER, cost REAL DEFAULT 0,
   poi_id INTEGER, area TEXT, tags TEXT, note TEXT,
-  source TEXT DEFAULT 'knowledge_base', meal TEXT
+  source TEXT DEFAULT 'knowledge_base', meal TEXT,
+  transport_json TEXT
 );
 CREATE TABLE IF NOT EXISTS travel_groups (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -95,6 +96,8 @@ def _migrate():
             c.execute("ALTER TABLE items ADD COLUMN source TEXT DEFAULT 'knowledge_base'")
         if "meal" not in icols:
             c.execute("ALTER TABLE items ADD COLUMN meal TEXT")
+        if "transport_json" not in icols:
+            c.execute("ALTER TABLE items ADD COLUMN transport_json TEXT")
 
 
 # 主数据：马佳杰的《景点价格参考》+ 高德坐标合并生成（scripts/build_poi.py）
@@ -279,11 +282,11 @@ def trip_by_code(code):
 
 
 def trips_recent(limit=3):
-    """最近行程（含未保存草稿），带总花费，供 P1「最近行程」用。"""
+    """最近行程（含未保存草稿），带总花费与 need_json（用于识别多人行程）。"""
     with conn() as c:
         rows = c.execute(
             "SELECT t.id, t.code, t.title, t.city, t.days, t.start_date, t.people,"
-            " t.budget_limit, t.status, t.saved_at,"
+            " t.budget_limit, t.status, t.saved_at, t.need_json,"
             " (SELECT COALESCE(SUM(cost),0) FROM items WHERE trip_id=t.id) AS total_cost"
             " FROM trips t ORDER BY t.id DESC LIMIT ?", (limit,)
         ).fetchall()
@@ -317,10 +320,10 @@ def trip_clone(tid, code):
         for it in rows:
             c.execute(
                 "INSERT INTO items(trip_id,day_index,seq,type,name,start_time,duration_min,"
-                "cost,poi_id,area,tags,note,source,meal) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "cost,poi_id,area,tags,note,source,meal,transport_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (new_id, it["day_index"], it["seq"], it["type"], it["name"], it["start_time"],
                  it["duration_min"], it["cost"], it["poi_id"], it["area"], it["tags"],
-                 it["note"], it["source"]),
+                 it["note"], it["source"], it["meal"], it["transport_json"]),
             )
         return new_id
 
@@ -359,10 +362,11 @@ def items_replace_day(tid, day, items):
         for i, it in enumerate(items, start=1):
             c.execute(
                 "INSERT INTO items(trip_id,day_index,seq,type,name,start_time,duration_min,"
-                "cost,poi_id,area,tags,note,source,meal) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "cost,poi_id,area,tags,note,source,meal,transport_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (tid, day, i, it["type"], it["name"], it["start"], it["duration_min"],
                  it.get("cost", 0), it.get("poi_id"), it.get("area", ""),
-                 it.get("tags", ""), it.get("note", ""), it.get("source", "knowledge_base"), it.get("meal")),
+                 it.get("tags", ""), it.get("note", ""), it.get("source", "knowledge_base"),
+                 it.get("meal"), it.get("transport_json")),
             )
 
 
@@ -373,10 +377,11 @@ def item_add(tid, day, it):
                       (tid, day)).fetchone()[0]
         c.execute(
             "INSERT INTO items(trip_id,day_index,seq,type,name,start_time,duration_min,"
-            "cost,poi_id,area,tags,note,source,meal) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "cost,poi_id,area,tags,note,source,meal,transport_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (tid, day, n + 1, it["type"], it["name"], it["start"], it["duration_min"],
              it.get("cost", 0), it.get("poi_id"), it.get("area", ""),
-             it.get("tags", ""), it.get("note", ""), it.get("source", "knowledge_base"), it.get("meal")),
+             it.get("tags", ""), it.get("note", ""), it.get("source", "knowledge_base"),
+             it.get("meal"), it.get("transport_json")),
         )
 
 
