@@ -1,0 +1,43 @@
+/* 多人模式：成员编辑卡片 */
+.grp-form { width: 100%; max-width: 860px; margin: 0 auto; }
+.grp-mrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
+.grp-mlabel {
+  font-size: 13px; color: var(--sub, #6b7485); min-width: 64px;
+  flex: 0 0 auto;
+}
+.grp-mchips { display: flex; gap: 6px; flex-wrap: wrap; }
+.grp-mchips .chip { cursor: pointer; }
+.grp-mrow input[type="number"] {
+  width: 140px; padding: 8px 10px; border: 1px solid var(--line, #e3e7ee);
+  border-radius: 10px; background: #fff; font-size: 13px;
+}
+.grp-members { display: flex; flex-direction: column; gap: 12px; margin: 6px 0 16px; }
+.grp-member {
+  border: 1px solid var(--line, #e3e7ee); border-radius: 14px;
+  padding: 14px 16px; background: #fff;
+}
+.grp-member-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.grp-mname {
+  flex: 1; border: none; border-bottom: 1px dashed var(--line, #e3e7ee);
+  font-size: 15px; font-weight: 600; padding: 4px 2px; background: transparent;
+}
+.grp-mname:focus { outline: none; border-bottom-color: var(--brand, #2f6bd8); }
+.grp-mdel {
+  width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line, #e3e7ee);
+  background: #fff; color: var(--sub, #6b7485); cursor: pointer; line-height: 1;
+}
+.grp-mline { display: flex; align-items: center; gap: 10px; margin: 8px 0; flex-wrap: wrap; }
+.grp-mavoid {
+  flex: 1; min-width: 160px; padding: 7px 10px; border: 1px solid var(--line, #e3e7ee);
+  border-radius: 10px; font-size: 13px;
+}
+.grp-mactions { display: flex; gap: 10px; justify-content: space-between; margin-top: 6px; }
+.grp-mtip { font-size: 12px; color: var(--sub, #6b7485); margin: 8px 0 0; }
+
+/* 兼容旧样式名（模板里仍在用 .chip.on） */
+.grp-mchips .chip.on { background: var(--brand, #2f6bd8); color: #fff; border-color: var(--brand, #2f6bd8); }
+
+@media (max-width: 640px) {
+  .grp-mline, .grp-mrow { align-items: flex-start; }
+  .grp-mlabel { min-width: 52px; }
+}

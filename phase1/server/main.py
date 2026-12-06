@@ -231,6 +231,44 @@ class SubmitIn(BaseModel):
     device: str | None = None
 
 
+class BuildMember(BaseModel):
+    name: str = ""
+    prefs: dict | None = None
+
+
+class BuildIn(BaseModel):
+    city: str = ""
+    days: int = 3
+    budget: int | None = None
+    title: str = ""
+    members: list[BuildMember] = []
+
+
+@app.post("/api/groups/build")
+def build_group(body: BuildIn):
+    """一个人把所有成员和偏好录完，直接生成行程（不建组、不发组码）。"""
+    if not body.city:
+        raise HTTPException(400, detail={"code": "INVALID_INPUT",
+                                         "message": "先选一个城市",
+                                         "field": "city", "retryable": False})
+    members = [{"name": (m.name or "同行者").strip(), "prefs": m.prefs or {}}
+               for m in (body.members or [])]
+    if not members:
+        members = [{"name": "我", "prefs": {}}]
+
+    merged = groups.merge_prefs({"members": members})
+    kinds = "、".join(merged.get("spot_types") or [])
+    need_text = ("%s 同行 %d 人" % (body.city, merged["members"])
+                 + ("，想看" + kinds if kinds else ""))
+    data, _timings = service.generate(
+        need_text, int(body.days or 3), body.budget,
+        city=body.city, people=merged["members"], start_date=None,
+    )
+    data["meta"]["group"] = {"mode": "build", "merged": merged,
+                             "members": [m["name"] for m in members]}
+    return {"ok": True, "trip_id": data["trip_id"], "merged": merged, "data": data}
+
+
 @app.post("/api/groups")
 def create_group(body: GroupIn):
     if not body.city:

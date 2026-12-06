@@ -124,11 +124,19 @@ def merge_prefs(group):
             votes[t] = votes.get(t, 0) + 1
     tastes = [t for t, _ in sorted(votes.items(), key=lambda kv: -kv[1])][:2]
 
+    # 风景类型（自然 / 夜景 / 人文 …）：取票数前二
+    type_votes = {}
+    for p in prefs:
+        for t in p.get("spot_types") or []:
+            type_votes[t] = type_votes.get(t, 0) + 1
+    spot_types = [t for t, _ in sorted(type_votes.items(), key=lambda kv: -kv[1])][:2]
+
     return {
         "pace": PACE_MAP.get(pace, "normal"),
         "mobility": mobility,
         "avoid": avoid,
         "tastes": tastes,
+        "spot_types": spot_types,
         "members": len(members),
         "names": [m["name"] for m in members],
     }

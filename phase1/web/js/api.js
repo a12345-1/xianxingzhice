@@ -31,6 +31,7 @@ const API = {
   health: () => request("/api/health"),
   tripMap: (tripId) => request(`/api/trips/${tripId}/map`),
   mapConfig: () => request("/api/map/config"),
+  buildGroup: (body) => request("/api/groups/build", { method: "POST", body: JSON.stringify(body) }),
   createGroup: (body) => request("/api/groups", { method: "POST", body: JSON.stringify(body) }),
   getGroup: (code, device) =>
     request(`/api/groups/${encodeURIComponent(code)}${device ? "?device=" + encodeURIComponent(device) : ""}`),

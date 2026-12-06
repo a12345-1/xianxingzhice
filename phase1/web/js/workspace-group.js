@@ -68,8 +68,8 @@
     const subEl = $("ws-hero-sub");
     if (titleEl && subEl) {
       if (next === "group") {
-        titleEl.innerHTML = `约好同行人，排好<span class="hero-accent">一趟旅行</span>`;
-        subEl.textContent = "建组发码各自勾选偏好，组长一键生成兼顾全员的折中好行程。";
+        titleEl.innerHTML = `把大家的口味<span class="hero-accent">一起排进去</span>`;
+        subEl.textContent = "填入每位成员的口味、运动量和想看的风景，一次生成兼顾所有人的行程。";
       } else {
         titleEl.innerHTML = `一句话，排好<span class="hero-accent">一趟旅行</span>`;
         subEl.textContent = "说清想去哪、几天、花多少，剩下的交给它。";
@@ -85,8 +85,7 @@
     }
 
     if (next === "group") {
-      if (STATE.group) renderGroupLobby();
-      else renderGroupTabs();
+      renderMembers();
     } else {
       stopPolling();
     }
@@ -507,4 +506,200 @@
       setWorkspaceMode("solo", false);
     }
   });
+
+
+  /* ---------------- 成员编辑（一个人录完所有人） ---------------- */
+  const M_TASTES = ["辣", "清淡", "甜", "海鲜", "素食"];
+  const M_PACES = [["relaxed", "慢"], ["balanced", "正常"], ["packed", "紧凑"]];
+  const M_MOBILITY = [["normal", "能走"], ["less_walk", "少走"], ["with_elder", "带长辈"], ["with_kid", "带小孩"]];
+  const M_SPOTS = ["自然", "夜景", "人文", "美食", "拍照", "购物", "亲子"];
+
+  function blankMember(name) {
+    return { name: name || "", tastes: [], pace: "balanced",
+             mobility: "normal", spot_types: [], avoid: [] };
+  }
+
+  function loadMembers() {
+    try {
+      const raw = JSON.parse(localStorage.getItem("xxzc_grp_members") || "null");
+      if (Array.isArray(raw) && raw.length) return raw;
+    } catch (e) { /* ignore */ }
+    return [blankMember("我")];
+  }
+
+  function saveMembers() {
+    localStorage.setItem("xxzc_grp_members", JSON.stringify(MEMBERS_LIST));
+  }
+
+  let MEMBERS_LIST = null;
+
+  function mChip(label, on, kind, mi, val) {
+    return `<button class="chip ${on ? "on" : ""}" data-mkind="${kind}" data-mi="${mi}"
+             data-mval="${val != null ? val : label}">${label}</button>`;
+  }
+
+  function memberCard(m, i) {
+    return `
+      <div class="grp-member">
+        <div class="grp-member-head">
+          <input class="grp-mname" data-mi="${i}" value="${m.name || ""}" placeholder="成员 ${i + 1}" />
+          ${i > 0 ? `<button class="grp-mdel" data-mi="${i}" title="移除">×</button>` : ""}
+        </div>
+        <div class="grp-mline"><span class="grp-mlabel">口味</span>
+          <div class="grp-mchips" data-mkind="tastes" data-mi="${i}">
+            ${M_TASTES.map((t) => mChip(t, (m.tastes || []).includes(t), "tastes", i, t)).join("")}
+          </div>
+        </div>
+        <div class="grp-mline"><span class="grp-mlabel">运动量</span>
+          <div class="grp-mchips" data-mkind="pace" data-mi="${i}">
+            ${M_PACES.map(([v, l]) => mChip(l, (m.pace || "balanced") === v, "pace", i, v)).join("")}
+          </div>
+          <div class="grp-mchips" data-mkind="mobility" data-mi="${i}">
+            ${M_MOBILITY.map(([v, l]) => mChip(l, m.mobility === v, "mobility", i, v)).join("")}
+          </div>
+        </div>
+        <div class="grp-mline"><span class="grp-mlabel">想看</span>
+          <div class="grp-mchips" data-mkind="spot_types" data-mi="${i}">
+            ${M_SPOTS.map((t) => mChip(t, (m.spot_types || []).includes(t), "spot_types", i, t)).join("")}
+          </div>
+        </div>
+        <div class="grp-mline"><span class="grp-mlabel">忌口</span>
+          <input class="grp-mavoid" data-mi="${i}" value="${(m.avoid || []).join("，")}" placeholder="如 香菜，内脏" />
+        </div>
+      </div>`;
+  }
+
+  function renderMembers() {
+    const box = $("group-stage");
+    if (!box) return;
+    if (!MEMBERS_LIST) MEMBERS_LIST = loadMembers();
+    const city = localStorage.getItem("xxzc_grp_city") || STATE.selectedCity || "杭州";
+
+    box.innerHTML = `
+      <div class="grp-form">
+        <div class="grp-mrow">
+          <span class="grp-mlabel">去哪</span>
+          <div class="grp-mchips" id="grp-mcities">
+            ${CITIES.map((c) => `<button class="chip ${city === c ? "on" : ""}" data-mcity="${c}">${c}</button>`).join("")}
+          </div>
+        </div>
+        <div class="grp-mrow">
+          <span class="grp-mlabel">几天 / 预算</span>
+          <input id="grp-mdays" type="number" min="1" max="15" value="${Number(localStorage.getItem("xxzc_grp_days")) || 2}" />
+          <input id="grp-mbudget" type="number" min="0" step="100" value="${localStorage.getItem("xxzc_grp_budget") || ""}" placeholder="全组共用，留空不限" />
+        </div>
+
+        <div class="grp-members">${MEMBERS_LIST.map(memberCard).join("")}</div>
+
+        <div class="grp-mactions">
+          <button class="btn ghost" id="grp-madd">+ 加一位成员</button>
+          <button class="btn" id="grp-mbuild">生成大家的行程</button>
+        </div>
+        <p class="grp-mtip">节奏按最慢的人排，忌口取并集，口味和景点类型取多数。</p>
+      </div>`;
+
+    bindMembers();
+  }
+
+  function bindMembers() {
+    document.querySelectorAll("#grp-mcities [data-mcity]").forEach((b) => {
+      b.onclick = () => {
+        localStorage.setItem("xxzc_grp_city", b.dataset.mcity);
+        renderMembers();
+      };
+    });
+
+    const dEl = $("grp-mdays");
+    if (dEl) dEl.onchange = () => localStorage.setItem("xxzc_grp_days", dEl.value);
+    const bEl = $("grp-mbudget");
+    if (bEl) bEl.onchange = () => localStorage.setItem("xxzc_grp_budget", bEl.value);
+
+    document.querySelectorAll(".grp-mname").forEach((inp) => {
+      inp.oninput = () => {
+        MEMBERS_LIST[Number(inp.dataset.mi)].name = inp.value;
+        saveMembers();
+      };
+    });
+    document.querySelectorAll(".grp-mavoid").forEach((inp) => {
+      inp.onchange = () => {
+        MEMBERS_LIST[Number(inp.dataset.mi)].avoid =
+          inp.value.split(/[，,、\s]+/).map((x) => x.trim()).filter(Boolean);
+        saveMembers();
+      };
+    });
+
+    document.querySelectorAll(".grp-mchips").forEach((group) => {
+      const kind = group.dataset.mkind;
+      const mi = Number(group.dataset.mi);
+      group.querySelectorAll("[data-mval]").forEach((b) => {
+        b.onclick = () => {
+          const m = MEMBERS_LIST[mi];
+          const val = b.dataset.mval;
+          if (kind === "pace" || kind === "mobility") {
+            m[kind] = val;
+            group.querySelectorAll("[data-mval]").forEach((x) => x.classList.remove("on"));
+            b.classList.add("on");
+          } else {
+            const arr = m[kind] || [];
+            const at = arr.indexOf(val);
+            if (at >= 0) arr.splice(at, 1); else arr.push(val);
+            m[kind] = arr;
+            b.classList.toggle("on");
+          }
+          saveMembers();
+        };
+      });
+    });
+
+    document.querySelectorAll(".grp-mdel").forEach((b) => {
+      b.onclick = () => {
+        MEMBERS_LIST.splice(Number(b.dataset.mi), 1);
+        if (!MEMBERS_LIST.length) MEMBERS_LIST = [blankMember("我")];
+        saveMembers();
+        renderMembers();
+      };
+    });
+
+    const add = $("grp-madd");
+    if (add) add.onclick = () => {
+      MEMBERS_LIST.push(blankMember(""));
+      saveMembers();
+      renderMembers();
+    };
+
+    const build = $("grp-mbuild");
+    if (build) build.onclick = buildGroups;
+  }
+
+  async function buildGroups() {
+    const btn = $("grp-mbuild");
+    const city = localStorage.getItem("xxzc_grp_city") || "杭州";
+    const days = Number($("grp-mdays")?.value) || 2;
+    const budgetRaw = $("grp-mbudget")?.value || "";
+    const members = MEMBERS_LIST.map((m, i) => ({
+      name: (m.name || "").trim() || ("成员 " + (i + 1)),
+      prefs: {
+        tastes: m.tastes || [], pace: m.pace || "balanced",
+        mobility: m.mobility || "normal", spot_types: m.spot_types || [],
+        avoid_foods: m.avoid || [],
+      },
+    }));
+
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = "正在综合大家的口味…";
+    try {
+      const r = await API.buildGroup({
+        city, days, budget: budgetRaw ? Number(budgetRaw) : null, members,
+      });
+      if (!r.ok) { toast("生成失败，再试一次"); return; }
+      location.href = `/plan.html?trip=${encodeURIComponent(r.trip_id)}`;
+    } catch (e) {
+      toast(e.message || "生成失败");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  }
+
 })();
