@@ -382,6 +382,8 @@ def build(trip, need, items, conflicts, tips=None, agents=None, elapsed_ms=None)
                 "meal": it.get("meal"),
                 "transport": {**tr, "fare": fare},
                 "group_reasons": group_reasons,
+                "lat": it.get("lat"),
+                "lng": it.get("lng"),
                 "cost": total_cost,
                 "unit_price": unit,          # 单价（一人/一间）
                 "qty": mult,                 # 份数：人数 / 房间数

@@ -6,8 +6,62 @@ let DATA = null;
 let DAY = 1;
 let OPEN = null;        // 当前展开的条目
 let OPEN_LEG = null;    // 当前展开的段间交通编辑器（对应后一站 item_id）
+let GRP_COLLAPSED = false;  // 多人偏好折中卡折叠状态
+let NOTE_COLLAPSED = true;  // AI 规划思路卡默认折叠，省空间一键展开
+let MAP_SCOPE = "day";      // "day" 当天路线 | "all" 看全程
+let REORDERING = false;
+let FOCUS_TIMER = null;
 let DIRTY = false;
 let pendingDelete = null;
+
+function amapPoiUrl(it) {
+  const city = (DATA && DATA.request && DATA.request.destination) || "";
+  if (it && it.lng && it.lat) {
+    return `https://uri.amap.com/marker?position=${encodeURIComponent(it.lng + "," + it.lat)}&name=${encodeURIComponent(it.name || "")}&src=WanderWise&coordinate=gaode&callnative=1`;
+  }
+  return `https://uri.amap.com/search?keyword=${encodeURIComponent((city ? city + " " : "") + ((it && it.name) || ""))}&src=WanderWise&callnative=1`;
+}
+
+function amapNavUrl(prev, cur) {
+  const mode = (cur && cur.transport && cur.transport.mode) || "bus";
+  const amapMode = mode === "walk" ? "walk" : (mode === "bike" ? "ride" : (mode === "taxi" || mode === "drive" ? "car" : "bus"));
+  if (prev && cur && prev.lng && prev.lat && cur.lng && cur.lat) {
+    return `https://uri.amap.com/navigation?from=${encodeURIComponent(`${prev.lng},${prev.lat},${prev.name || "起点"}`)}&to=${encodeURIComponent(`${cur.lng},${cur.lat},${cur.name || "终点"}`)}&mode=${amapMode}&src=WanderWise&coordinate=gaode&callnative=1`;
+  }
+  return amapPoiUrl(cur);
+}
+
+/* 点击地图站点 → 自动切天（若在看全程）+ 平滑滚到可视区中央 + 青黛呼吸高亮 */
+function focusTimelineItem(pt) {
+  if (!pt) return;
+  const targetDay = Number(pt.day || 0);
+  if (targetDay && targetDay !== DAY) {
+    DAY = targetDay;
+    OPEN = null;
+    OPEN_LEG = null;
+    render({ skipMap: true });
+  }
+  requestAnimationFrame(() => {
+    const box = document.getElementById("items");
+    if (!box) return;
+    let card = pt.item_id ? box.querySelector(`.item[data-id="${CSS.escape(pt.item_id)}"]`) : null;
+    if (!card && pt.name) {
+      card = [...box.querySelectorAll(".item")].find((el) => {
+        const nm = el.querySelector(".name");
+        return nm && nm.textContent.includes(pt.name);
+      });
+    }
+    if (!card) return;
+    box.querySelectorAll(".item.is-map-focus").forEach((el) => el.classList.remove("is-map-focus"));
+    card.scrollIntoView({ behavior: "smooth", block: "center" });
+    void card.offsetWidth;
+    card.classList.add("is-map-focus");
+    clearTimeout(FOCUS_TIMER);
+    FOCUS_TIMER = setTimeout(() => {
+      if (card) card.classList.remove("is-map-focus");
+    }, 2400);
+  });
+}
 
 const LEG_MODES = [
   { key: "walk", label: "步行" },
@@ -414,13 +468,21 @@ function renderPlanNote() {
       : "";
 
     parts.push(`
-      <div class="grp-plan-card">
+      <div class="grp-plan-card ${GRP_COLLAPSED ? "is-collapsed" : ""}">
         <div class="grp-plan-head">
-          <span class="grp-plan-badge">多人偏好折中结果</span>
-          ${names.length ? `<span class="grp-plan-names">成员：${esc(names.join("、"))}</span>` : ""}
+          <div class="grp-plan-head-l">
+            <span class="grp-plan-badge">多人偏好折中结果</span>
+            ${names.length ? `<span class="grp-plan-names">${esc(names.join("、"))}</span>` : ""}
+          </div>
+          <button type="button" class="note-fold-btn" id="toggle-grp-card" aria-expanded="${!GRP_COLLAPSED}">
+            <span>${GRP_COLLAPSED ? "展开" : "收起"}</span>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
         </div>
-        <div class="grp-plan-pills">${pills.map((x) => `<span>${esc(x)}</span>`).join("")}</div>
-        ${detailRows}
+        <div class="grp-plan-body">
+          <div class="grp-plan-pills">${pills.map((x) => `<span>${esc(x)}</span>`).join("")}</div>
+          ${detailRows}
+        </div>
       </div>`);
   }
 
@@ -433,19 +495,41 @@ function renderPlanNote() {
       : (grp
         ? "当前由本地偏好规则生成（未配置 LLM_API_KEY；在 code/.env 配置大模型 Key 后将启用 AI 逐人深度规划）"
         : "方案由本地规则生成（未启用模型）");
-    const note = p.note ? `<div class="muted" style="margin-top:4px">模型思路：${esc(p.note)}</div>` : "";
+    const note = p.note ? `<div class="muted" style="margin-top:6px;line-height:1.65">模型思路：${esc(p.note)}</div>` : "";
     const list = fixes.length
-      ? `<ul class="hint" style="margin:6px 0 0 16px;padding:0">${
+      ? `<ul class="hint" style="margin:6px 0 0 16px;padding:0;line-height:1.6">${
           fixes.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>`
       : "";
+    const hasBody = Boolean(note || list);
     parts.push(`
-      <div class="plan-note-card">
-        <div>${head}</div>
-        ${note}${list}
+      <div class="plan-note-card ${NOTE_COLLAPSED && hasBody ? "is-collapsed" : ""}">
+        <div class="plan-note-head">
+          <div class="plan-note-title">${head}</div>
+          ${hasBody ? `
+          <button type="button" class="note-fold-btn" id="toggle-note-card" aria-expanded="${!NOTE_COLLAPSED}">
+            <span>${NOTE_COLLAPSED ? "展开思路" : "收起"}</span>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>` : ""}
+        </div>
+        ${hasBody ? `<div class="plan-note-body">${note}${list}</div>` : ""}
       </div>`);
   }
 
   box.innerHTML = parts.join("");
+  const grpBtn = document.getElementById("toggle-grp-card");
+  if (grpBtn) {
+    grpBtn.onclick = () => {
+      GRP_COLLAPSED = !GRP_COLLAPSED;
+      renderPlanNote();
+    };
+  }
+  const noteBtn = document.getElementById("toggle-note-card");
+  if (noteBtn) {
+    noteBtn.onclick = () => {
+      NOTE_COLLAPSED = !NOTE_COLLAPSED;
+      renderPlanNote();
+    };
+  }
 }
 
 function currentDay() {
@@ -470,6 +554,7 @@ function renderDayNav() {
       DAY = Number(el.dataset.day);
       OPEN = null;
       OPEN_LEG = null;
+      MAP_SCOPE = "day";
       const mapReady = window.XXMap && (MAP_MODE === "js" || MAP_MODE === "vector");
       render({ skipMap: mapReady });
       if (mapReady) {
@@ -549,9 +634,12 @@ function legConnector(prev, cur) {
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>
           ${esc(trimName(shortTo))}
         </span>
-        ${tr.custom
-          ? `<button type="button" class="leg-reset-btn" data-leg-reset="${esc(cur.item_id)}">恢复自动估算</button>`
-          : `<span class="leg-editor-hint">点选方式自动重算</span>`}
+        <div class="leg-editor-ops">
+          <a class="leg-amap-link" href="${amapNavUrl(prev, cur)}" target="_blank" rel="noopener noreferrer" title="在高德地图查看真实路线与导航">高德导航 ↗</a>
+          ${tr.custom
+            ? `<button type="button" class="leg-reset-btn" data-leg-reset="${esc(cur.item_id)}">恢复自动</button>`
+            : ""}
+        </div>
       </div>
       <div class="leg-seg-track" role="radiogroup" aria-label="选择交通方式">
         ${LEG_MODES.map((m) => `
@@ -1007,6 +1095,7 @@ function itemCard(it) {
       <div class="iep-foot">
         <div class="iep-foot-l">
           <button type="button" class="iep-btn" data-act="swap" data-id="${esc(it.item_id)}">替换地点</button>
+          <a class="iep-btn is-amap" href="${amapPoiUrl(it)}" target="_blank" rel="noopener noreferrer" title="跳转到高德地图查看详情与评价">高德查看 ↗</a>
           <button type="button" class="iep-btn is-danger" data-act="del" data-id="${esc(it.item_id)}">删除该项</button>
         </div>
         <button type="button" class="iep-btn is-done" data-act="toggle-edit" data-id="${esc(it.item_id)}">完成收起</button>
@@ -1112,9 +1201,17 @@ let MAP_POINTS = [];
 
 function updateMapDayLabel() {
   const cnt = document.getElementById("map-day-label");
+  const btnDay = document.getElementById("map-day");
+  const btnAll = document.getElementById("map-all");
+  if (btnDay) btnDay.classList.toggle("on", MAP_SCOPE === "day");
+  if (btnAll) btnAll.classList.toggle("on", MAP_SCOPE === "all");
   if (!cnt) return;
-  const n = MAP_POINTS.filter((p) => p.day === DAY).length;
-  cnt.textContent = `D${DAY} · ${n} 个点`;
+  if (MAP_SCOPE === "all") {
+    cnt.textContent = `全程 · ${MAP_POINTS.length} 个点`;
+  } else {
+    const n = MAP_POINTS.filter((p) => p.day === DAY).length;
+    cnt.textContent = `D${DAY} · ${n} 个点`;
+  }
 }
 
 async function loadMap() {
@@ -1160,9 +1257,12 @@ async function renderJsMap(box) {
       <div id="js-map">地图加载中…</div>
       <div class="map-ops-floating">
         <div class="map-ops-pill">
-          <button type="button" class="btn sm ghost" id="map-all">看全程</button>
+          <div class="map-seg-group" role="tablist" aria-label="地图视角切换">
+            <button type="button" class="map-seg-btn ${MAP_SCOPE === "day" ? "on" : ""}" id="map-day">当天路线</button>
+            <button type="button" class="map-seg-btn ${MAP_SCOPE === "all" ? "on" : ""}" id="map-all">看全程</button>
+          </div>
           <span class="badge" id="map-day-label">D${DAY}</span>
-          <span class="muted">点圆点看详情 · 切天自动飞往当天</span>
+          <span class="muted">点标记高亮并定位卡片</span>
         </div>
       </div>
     </div>`;
@@ -1177,9 +1277,13 @@ async function renderJsMap(box) {
   if (el) el.textContent = "";
   try {
     await window.XXMap.init(el, {
-      key: cfg.key, security: cfg.security, points, segments,
+      key: cfg.key,
+      security: cfg.security,
+      points,
+      segments,
+      onSelectPoint: focusTimelineItem,
     });
-    window.XXMap.focusDay(DAY);
+    window.XXMap.focusDay(MAP_SCOPE === "all" ? null : DAY);
     updateMapDayLabel();
   } catch (e) {
     box.innerHTML = `<div class="map-card"><div class="map-empty">
@@ -1191,11 +1295,18 @@ async function renderJsMap(box) {
     return;
   }
 
+  const dayBtn = document.getElementById("map-day");
+  if (dayBtn) dayBtn.onclick = () => {
+    MAP_SCOPE = "day";
+    window.XXMap.focusDay(DAY);
+    updateMapDayLabel();
+    toast(`已切回 D${DAY} 当天路线`);
+  };
   const all = document.getElementById("map-all");
   if (all) all.onclick = () => {
+    MAP_SCOPE = "all";
     window.XXMap.focusDay(null);
-    const cnt = document.getElementById("map-day-label");
-    if (cnt) cnt.textContent = `全程 · ${points.length} 个点`;
+    updateMapDayLabel();
     toast("已切换到全程路线");
   };
 }
@@ -1221,6 +1332,7 @@ async function renderStaticMap(box) {
         points: pts,
         city: (DATA.request && DATA.request.destination) || DATA.city || "",
         day: DAY,
+        onSelectPoint: focusTimelineItem,
       });
       return;
     }
@@ -1307,67 +1419,154 @@ async function onAct(act, itemId, ev) {
       return;
     }
     if (act === "up" || act === "down") {
+      if (REORDERING) return;
       const d = currentDay();
       const idx = d.items.findIndex((x) => x.item_id === itemId);
-      const target = idx + (act === "up" ? 0 : 2);
-      const res = await API.patch(TRIP_ID, itemId, "reorder", { seq: target });
-      DATA = res;
-      if (res.moved === false) {
+      const nextIdx = act === "up" ? idx - 1 : idx + 1;
+      if (idx < 0 || nextIdx < 0 || nextIdx >= d.items.length) {
         toast(act === "up" ? "已经是第一个了" : "已经是最后一个了");
         return;
       }
-      markDirty(); render();
+      REORDERING = true;
+      const target = nextIdx + 1;
+
+      // 丝滑 FLIP 过渡动画：先立刻做视觉互换滑动，后台并行同步接口重算时间与路线
+      const box = document.getElementById("items");
+      const cards = box ? [...box.querySelectorAll(".item")] : [];
+      const firstTops = new Map(cards.map((el) => [el.dataset.id, el.getBoundingClientRect().top]));
+      const movingEl = cards[idx];
+      const otherEl = cards[nextIdx];
+      let animWait = Promise.resolve();
+
+      if (box && movingEl && otherEl) {
+        // 视觉互换两个 DOM 卡片节点，保持段间连接条位置自然
+        const marker = document.createComment("swap");
+        movingEl.before(marker);
+        otherEl.before(movingEl);
+        marker.replaceWith(otherEl);
+
+        const anims = [];
+        [movingEl, otherEl].forEach((el) => {
+          const oldTop = firstTops.get(el.dataset.id);
+          const newTop = el.getBoundingClientRect().top;
+          const delta = oldTop - newTop;
+          if (Math.abs(delta) > 1 && typeof el.animate === "function") {
+            const isHero = el === movingEl;
+            const a = el.animate(
+              [
+                { transform: `translate3d(0, ${delta}px, 0) scale(${isHero ? 1.015 : 1})`, zIndex: isHero ? 5 : 1 },
+                { transform: "translate3d(0, 0, 0) scale(1)", zIndex: 1 },
+              ],
+              { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+            );
+            anims.push(a.finished.catch(() => {}));
+          }
+        });
+        if (anims.length) animWait = Promise.all(anims);
+      }
+
+      try {
+        const [res] = await Promise.all([
+          API.patch(TRIP_ID, itemId, "reorder", { seq: target }),
+          animWait,
+        ]);
+        DATA = res;
+        markDirty();
+        render();
+      } catch (err) {
+        toast(err.message || "排序失败");
+        render();
+      } finally {
+        REORDERING = false;
+      }
     }
   } catch (e) { toast(e.message); }
 }
 
-/* 加一个地点：本页抽屉，同区域候选，餐饮/景点切换 */
-async function openAddPlace() {
-  try {
-    const r = await API.addCandidates(TRIP_ID, DAY, "attraction");
-    renderAddDrawer(r.candidates || [], "attraction");
-  } catch (e) { toast(e.message); }
-}
+/* 加一个地点：本页抽屉，支持 景点 / 餐饮 / 住宿 三类切换与实时搜索 */
+async function openAddPlace(initType = "attraction") {
+  const body = document.getElementById("drawer-body");
+  let curType = initType || "attraction";
+  let curQ = "";
 
-function renderAddDrawer(list, type) {
-  const tabs = `
-    <div class="chips" style="margin-bottom:12px">
-      <button type="button" class="chip ${type === "attraction" ? "on" : ""}" data-ptype="attraction">景点</button>
-      <button type="button" class="chip ${type === "food" ? "on" : ""}" data-ptype="food">餐饮</button>
-    </div>`;
-  const rows = list.length
-    ? list.map((c) => `
-      <div class="cand" data-poi="${c.poi_id}">
-        <span><b>${esc(c.name)}</b><br><small class="muted">${esc(c.area || "")} · ${yuan(c.price)} · ${c.stay_min} 分钟</small></span>
-        <span style="color:var(--brand-text);font-weight:600">加上 ›</span>
-      </div>`).join("")
-    : `<p class="empty">这一带没有可加的地点了</p>`;
-
-  document.getElementById("drawer-body").innerHTML = `
+  body.innerHTML = `
     <h2 style="margin-top:0">加一个地点</h2>
-    <p class="muted" style="margin-top:-4px;margin-bottom:12px">优先同区域，加完会自动重排当天时间</p>
-    ${tabs}${rows}`;
+    <p class="muted" style="margin-top:-4px;margin-bottom:10px">支持景点、餐饮与住宿，加完自动重排当天时间</p>
+    <input id="add-q" placeholder="搜名称、区域或标签，如「西湖」「民宿」「火锅」" style="width:100%;margin-bottom:10px" />
+    <div class="chips" id="add-type-tabs" style="margin-bottom:12px">
+      <button type="button" class="chip ${curType === "attraction" ? "on" : ""}" data-ptype="attraction">景点</button>
+      <button type="button" class="chip ${curType === "food" ? "on" : ""}" data-ptype="food">餐饮</button>
+      <button type="button" class="chip ${curType === "hotel" ? "on" : ""}" data-ptype="hotel">住宿</button>
+    </div>
+    <div id="add-cand-list" class="muted">正在加载…</div>`;
   document.getElementById("drawer").classList.add("open");
 
-  document.querySelectorAll("[data-ptype]").forEach((b) => {
-    b.onclick = async () => {
-      const t = b.dataset.ptype;
-      try {
-        const r = await API.addCandidates(TRIP_ID, DAY, t);
-        renderAddDrawer(r.candidates || [], t);
-      } catch (e) { toast(e.message); }
+  const listBox = document.getElementById("add-cand-list");
+
+  const renderRows = (list) => {
+    if (!list.length) {
+      const label = { attraction: "景点", food: "餐饮", hotel: "住宿" }[curType] || "地点";
+      listBox.innerHTML = `<p class="empty">${curQ ? `没有搜到含「${esc(curQ)}」的${label}` : `这一带没有更多可加的${label}了`}</p>`;
+      return;
+    }
+    listBox.innerHTML = list.map((c) => {
+      const sub = c.type === "hotel"
+        ? `${esc(c.area || "")} · 每晚参考 ${yuan(c.price)}`
+        : `${esc(c.area || "")} · ${yuan(c.price)} · ${c.stay_min || 60} 分钟`;
+      return `
+        <div class="cand" data-poi="${c.poi_id}">
+          <span><b>${esc(c.name)}</b><br><small class="muted">${sub}</small></span>
+          <span style="color:var(--brand-text);font-weight:600">加上 ›</span>
+        </div>`;
+    }).join("");
+
+    listBox.querySelectorAll("[data-poi]").forEach((el) => {
+      el.onclick = async () => {
+        try {
+          DATA = await API.addItem(TRIP_ID, DAY, Number(el.dataset.poi));
+          document.getElementById("drawer").classList.remove("open");
+          markDirty();
+          render();
+          toast(curType === "hotel" ? "已加入住宿安排" : "已加入，时间已重排");
+        } catch (e) { toast(e.message); }
+      };
+    });
+  };
+
+  const fetchList = async () => {
+    listBox.innerHTML = `<p class="muted">正在加载…</p>`;
+    try {
+      const r = await API.addCandidates(TRIP_ID, DAY, curType, curQ);
+      renderRows(r.candidates || []);
+    } catch (e) {
+      toast(e.message);
+      listBox.innerHTML = `<p class="empty">加载失败，请重试</p>`;
+    }
+  };
+
+  document.querySelectorAll("#add-type-tabs [data-ptype]").forEach((b) => {
+    b.onclick = () => {
+      curType = b.dataset.ptype;
+      document.querySelectorAll("#add-type-tabs [data-ptype]").forEach((x) => {
+        x.classList.toggle("on", x.dataset.ptype === curType);
+      });
+      fetchList();
     };
   });
-  document.querySelectorAll("[data-poi]").forEach((el) => {
-    el.onclick = async () => {
-      try {
-        DATA = await API.addItem(TRIP_ID, DAY, Number(el.dataset.poi));
-        document.getElementById("drawer").classList.remove("open");
-        markDirty(); render();
-        toast("已加入，时间已重排");
-      } catch (e) { toast(e.message); }
+
+  const inp = document.getElementById("add-q");
+  let timer = null;
+  if (inp) {
+    inp.oninput = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        curQ = inp.value.trim();
+        fetchList();
+      }, 260);
     };
-  });
+  }
+
+  await fetchList();
 }
 
 function doDelete(itemId) {

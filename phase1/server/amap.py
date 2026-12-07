@@ -180,20 +180,147 @@ def _get(client, city, types, keyword, offset):
 
 
 _DIR_CACHE = {}
+_BASEMAP_CACHE = {}
 
 
-def direction(origin, dest, mode="driving"):
-    """两点之间的真实路线折线。origin/dest 是 (lng, lat) 字符串。
+def static_basemap(lng: float, lat: float, zoom: int, width: int = 680, height: int = 268):
+    """拉取高德静态底图（scale=2 高清），供行程手册预览、A4 打印与高清长图导出同源复用。"""
+    if not AMAP_KEY or httpx is None:
+        return None
+    w = max(200, min(1024, int(width or 680)))
+    h = max(160, min(1024, int(height or 268)))
+    z = max(3, min(17, int(zoom or 12)))
+    loc = f"{float(lng):.6f},{float(lat):.6f}"
+    size = f"{w}*{h}"
+    key = (loc, z, size)
+    if key in _BASEMAP_CACHE:
+        return _BASEMAP_CACHE[key]
+    try:
+        r = httpx.get(
+            "https://restapi.amap.com/v3/staticmap",
+            params={"location": loc, "zoom": z, "size": size, "scale": 2, "key": AMAP_KEY},
+            timeout=AMAP_TIMEOUT,
+        )
+        ctype = (r.headers.get("content-type") or "").lower()
+        if r.status_code == 200 and ctype.startswith("image/") and len(r.content) > 512:
+            if len(_BASEMAP_CACHE) >= 64:
+                _BASEMAP_CACHE.pop(next(iter(_BASEMAP_CACHE)))
+            _BASEMAP_CACHE[key] = r.content
+            return r.content
+    except Exception:
+        return None
+    return None
 
-    返回 [[lng, lat], ...]；失败返回 None（调用方回退直线）。
+
+def _parse_polyline(poly_str, out):
+    for pair in (poly_str or "").split(";"):
+        if not pair:
+            continue
+        try:
+            lng, lat = pair.split(",")
+            pt = [float(lng), float(lat)]
+            if not out or out[-1] != pt:
+                out.append(pt)
+        except ValueError:
+            continue
+
+
+def _transit_direction(origin, dest, city, prefer_subway=False):
+    """调用高德综合公交换乘 API（v3/direction/transit/integrated），提取真实地铁/公交+衔接步行轨迹。"""
+    strategies = (5, 0) if prefer_subway else (0,)
+    url = "https://restapi.amap.com/v3/direction/transit/integrated"
+    for strat in strategies:
+        try:
+            r = httpx.get(
+                url,
+                params={
+                    "origin": origin,
+                    "destination": dest,
+                    "city": city or "杭州",
+                    "strategy": strat,
+                    "nightflag": 0,
+                    "key": AMAP_KEY,
+                },
+                timeout=AMAP_TIMEOUT,
+            )
+            data = r.json()
+        except Exception:
+            continue
+        if str(data.get("status")) != "1":
+            continue
+        transits = (data.get("route") or {}).get("transits") or []
+        if not transits:
+            continue
+        # 地铁模式优先挑含「地铁」线路的方案，公交模式优先挑第一条综合最优方案
+        chosen = transits[0]
+        if prefer_subway:
+            for tr in transits:
+                segs = tr.get("segments") or []
+                has_sub = any(
+                    "地铁" in (bl.get("type") or "") or "地铁" in (bl.get("name") or "")
+                    for seg in segs
+                    for bl in ((seg.get("bus") or {}).get("buslines") or [])
+                )
+                if has_sub:
+                    chosen = tr
+                    break
+        coords = []
+        for seg in chosen.get("segments") or []:
+            walking = seg.get("walking")
+            if isinstance(walking, dict):
+                for st in walking.get("steps") or []:
+                    _parse_polyline(st.get("polyline"), coords)
+            bus = seg.get("bus")
+            if isinstance(bus, dict):
+                buslines = bus.get("buslines") or []
+                if buslines:
+                    _parse_polyline(buslines[0].get("polyline"), coords)
+        if len(coords) >= 2:
+            return coords
+    return None
+
+
+def direction(origin, dest, mode="driving", city=""):
+    """两点之间的真实路线折线（支持 walk / bike / bus / subway / taxi / drive）。
+
+    origin/dest 是 "lng,lat" 字符串；返回 [[lng, lat], ...]；失败返回 None。
     """
     if not AMAP_KEY or httpx is None:
         return None
-    key = (mode, origin, dest)
+    norm = (mode or "drive").strip().lower()
+    key = (norm, city or "", origin, dest)
     if key in _DIR_CACHE:
         return _DIR_CACHE[key]
 
-    api = "walking" if mode == "walk" else "driving"
+    coords = []
+    if norm in ("subway", "train", "bus"):
+        res = _transit_direction(origin, dest, city, prefer_subway=(norm in ("subway", "train")))
+        if res:
+            _DIR_CACHE[key] = res
+            return res
+        # 距离太短无公交/地铁换乘方案时，自动回退步行轨迹（而非汽车绕路）
+        norm = "walk"
+
+    if norm == "bike":
+        try:
+            r = httpx.get(
+                "https://restapi.amap.com/v4/direction/bicycling",
+                params={"origin": origin, "destination": dest, "key": AMAP_KEY},
+                timeout=AMAP_TIMEOUT,
+            )
+            data = r.json()
+            paths = ((data.get("data") or {}).get("paths") or []) if data.get("errcode") == 0 else []
+            if paths:
+                for step in paths[0].get("steps") or []:
+                    _parse_polyline(step.get("polyline"), coords)
+        except Exception:
+            coords = []
+        if len(coords) >= 2:
+            _DIR_CACHE[key] = coords
+            return coords
+        norm = "walk"
+
+    api = "walking" if norm == "walk" else "driving"
     url = f"https://restapi.amap.com/v3/direction/{api}"
     try:
         r = httpx.get(url, params={"origin": origin, "destination": dest, "key": AMAP_KEY},
@@ -202,22 +329,14 @@ def direction(origin, dest, mode="driving"):
     except Exception:
         return None
 
-    if data.get("status") != "1":
+    if str(data.get("status")) != "1":
         return None
     paths = (data.get("route") or {}).get("paths") or []
     if not paths:
         return None
 
-    coords = []
     for step in paths[0].get("steps") or []:
-        for pair in (step.get("polyline") or "").split(";"):
-            if not pair:
-                continue
-            try:
-                lng, lat = pair.split(",")
-                coords.append([float(lng), float(lat)])
-            except ValueError:
-                continue
+        _parse_polyline(step.get("polyline"), coords)
     if len(coords) < 2:
         return None
     _DIR_CACHE[key] = coords

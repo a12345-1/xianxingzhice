@@ -17,6 +17,10 @@
   let DATA = null;
   let ROUTE = {};      // day -> [{from, to, mode, real, path}]
   let MAP_PTS = {};    // day -> [{name, type, lng, lat}]
+  let ROUTE_AMAP = false;
+  const DAY_BASEMAPS = {}; // day -> { url, img, ok, promise }
+  const MAP_W = 680;
+  const MAP_H = 268;
 
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => (
     { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
@@ -109,6 +113,7 @@
   async function loadRouteAndPoints() {
     ROUTE = {};
     MAP_PTS = {};
+    ROUTE_AMAP = false;
     const [rRes, mRes] = await Promise.allSettled([
       fetch(`/api/trips/${encodeURIComponent(TRIP_ID)}/route`),
       fetch(`/api/trips/${encodeURIComponent(TRIP_ID)}/map`),
@@ -116,6 +121,7 @@
     if (rRes.status === "fulfilled" && rRes.value.ok) {
       try {
         const j = await rRes.value.json();
+        ROUTE_AMAP = Boolean(j.amap);
         (j.segments || []).forEach((seg) => {
           (ROUTE[seg.day] = ROUTE[seg.day] || []).push(seg);
         });
@@ -129,6 +135,123 @@
         });
       } catch (e) { /* ignore */ }
     }
+  }
+
+  /* Web Mercator（EPSG:3857）精确投影：与高德静态底图 v3/staticmap 像素级对齐 */
+  function mercXY(lng, lat, z) {
+    const scale = 256 * Math.pow(2, z);
+    const x = ((Number(lng) + 180) / 360) * scale;
+    const clamped = Math.max(-85.0511, Math.min(85.0511, Number(lat)));
+    const s = Math.sin((clamped * Math.PI) / 180);
+    const y = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * scale;
+    return [x, y];
+  }
+
+  function invMerc(x, y, z) {
+    const scale = 256 * Math.pow(2, z);
+    const lng = (x / scale) * 360 - 180;
+    const n = Math.PI - (2 * Math.PI * y) / scale;
+    const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+    return [lng, lat];
+  }
+
+  function calcMercatorView(coords, W, H, padX, padY) {
+    let bestZ = 12;
+    for (let z = 16; z >= 5; z--) {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (let i = 0; i < coords.length; i++) {
+        const [mx, my] = mercXY(coords[i][0], coords[i][1], z);
+        if (mx < minX) minX = mx;
+        if (mx > maxX) maxX = mx;
+        if (my < minY) minY = my;
+        if (my > maxY) maxY = my;
+      }
+      if ((maxX - minX) <= (W - padX * 2) && (maxY - minY) <= (H - padY * 2)) {
+        bestZ = z;
+        break;
+      }
+    }
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < coords.length; i++) {
+      const [mx, my] = mercXY(coords[i][0], coords[i][1], bestZ);
+      if (mx < minX) minX = mx;
+      if (mx > maxX) maxX = mx;
+      if (my < minY) minY = my;
+      if (my > maxY) maxY = my;
+    }
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const [cLng, cLat] = invMerc(cx, cy, bestZ);
+    const rLng = Number(cLng.toFixed(6));
+    const rLat = Number(cLat.toFixed(6));
+    const [rcx, rcy] = mercXY(rLng, rLat, bestZ);
+    return {
+      lng: rLng,
+      lat: rLat,
+      zoom: bestZ,
+      px: (lng) => W / 2 + (mercXY(lng, rLat, bestZ)[0] - rcx),
+      py: (lat) => H / 2 + (mercXY(rLng, lat, bestZ)[1] - rcy),
+    };
+  }
+
+  function basemapUrlFor(view) {
+    return `/api/trips/${encodeURIComponent(TRIP_ID)}/day-map.png?lng=${view.lng}&lat=${view.lat}&zoom=${view.zoom}&w=${MAP_W}&h=${MAP_H}`;
+  }
+
+  function ensureDayBasemap(dayIndex, view) {
+    if (!ROUTE_AMAP || !view) return null;
+    const url = basemapUrlFor(view);
+    const existing = DAY_BASEMAPS[dayIndex];
+    if (existing && existing.url === url) return existing;
+    const entry = { url, img: null, ok: false, promise: null };
+    entry.promise = new Promise((resolve) => {
+      const im = new Image();
+      im.onload = () => {
+        if (im.naturalWidth > 64) {
+          entry.img = im;
+          entry.ok = true;
+        }
+        resolve(entry);
+      };
+      im.onerror = () => resolve(entry);
+      im.src = url;
+    });
+    DAY_BASEMAPS[dayIndex] = entry;
+    return entry;
+  }
+
+  /* 计算折线总像素长度与 50% 弧长中点（彻底解决高德真实路网百点折线相邻点过近导致箭头/交通胶囊丢失的问题） */
+  function polylineMidpoint(pts) {
+    if (!pts || pts.length < 2) return null;
+    let total = 0;
+    const lens = [];
+    for (let i = 1; i < pts.length; i++) {
+      const seg = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      lens.push(seg);
+      total += seg;
+    }
+    if (total < 1) return { x: pts[0][0], y: pts[0][1], ang: 0, total: 0 };
+    const half = total * 0.5;
+    let acc = 0;
+    for (let i = 0; i < lens.length; i++) {
+      const seg = lens[i];
+      if (acc + seg >= half || i === lens.length - 1) {
+        const t = seg > 0 ? Math.max(0, Math.min(1, (half - acc) / seg)) : 0;
+        const a = pts[i], b = pts[i + 1];
+        // 取前后稍宽一点的切线窗口让箭头方向稳定
+        const pPrev = pts[Math.max(0, i - 1)];
+        const pNext = pts[Math.min(pts.length - 1, i + 2)];
+        const ang = Math.atan2(pNext[1] - pPrev[1], pNext[0] - pPrev[0]);
+        return {
+          x: a[0] + (b[0] - a[0]) * t,
+          y: a[1] + (b[1] - a[1]) * t,
+          ang,
+          total,
+        };
+      }
+      acc += seg;
+    }
+    return null;
   }
 
   /* 提取某天用于绘图的标准化点位与路段（优先 /route 真实路网，自动补齐站点名与类型） */
@@ -261,29 +384,39 @@
   }
 
   /* --------------------------------------------------------------------------
-     每日专属路线地图 SVG（高质感编辑风制图，绝无总览抽象图、绝无水印遮挡）
+     每日专属路线地图（有高德 Key 时叠放高德真实城市底图 + Web Mercator 像素级对齐路网；
+     无 Key / 离线时自动回退至暖宣纸编辑风矢量路线图）
      -------------------------------------------------------------------------- */
   function dayMapHtml(d) {
     const geo = getDayGeometry(d);
     if (geo.stops.length < 2 || geo.allCoords.length < 2) return "";
 
-    const W = 680, H = 268, PAD_X = 68, PAD_Y = 44;
-    const lngs = geo.allCoords.map((p) => p[0]);
-    const lats = geo.allCoords.map((p) => p[1]);
-    const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
-    const minLat = Math.min(...lats), maxLat = Math.max(...lats);
-    const spanX = Math.max(maxLng - minLng, 0.002);
-    const spanY = Math.max(maxLat - minLat, 0.002);
-    const scale = Math.min((W - PAD_X * 2) / spanX, (H - PAD_Y * 2) / spanY);
-    const ox = (W - spanX * scale) / 2;
-    const oy = (H - spanY * scale) / 2;
-    const px = (lng) => ox + (lng - minLng) * scale;
-    const py = (lat) => H - (oy + (lat - minLat) * scale);
+    const W = MAP_W, H = MAP_H, PAD_X = 72, PAD_Y = 46;
+    let px, py, view = null;
+    if (ROUTE_AMAP) {
+      view = calcMercatorView(geo.allCoords, W, H, PAD_X, PAD_Y);
+      px = view.px;
+      py = view.py;
+      ensureDayBasemap(d.day_index, view);
+    } else {
+      const lngs = geo.allCoords.map((p) => p[0]);
+      const lats = geo.allCoords.map((p) => p[1]);
+      const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+      const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+      const spanX = Math.max(maxLng - minLng, 0.002);
+      const spanY = Math.max(maxLat - minLat, 0.002);
+      const scale = Math.min((W - PAD_X * 2) / spanX, (H - PAD_Y * 2) / spanY);
+      const ox = (W - spanX * scale) / 2;
+      const oy = (H - spanY * scale) / 2;
+      px = (lng) => ox + (lng - minLng) * scale;
+      py = (lat) => H - (oy + (lat - minLat) * scale);
+    }
 
+    const useRealMap = Boolean(ROUTE_AMAP && view);
     const gridId = `hb-grid-d${d.day_index}`;
     const contourY = 72 + ((d.day_index * 37) % 90);
 
-    // 路段折线 + 中点方向小箭头 + 交通方式胶囊
+    // 路段折线 + 50% 弧长中点方向箭头 + 交通方式胶囊（支持高德百点真实路网）
     const linePaths = [];
     const arrows = [];
     const legBadges = [];
@@ -294,39 +427,40 @@
       const isWalk = seg.mode === "walk";
       const segCol = MODE_COLOR[seg.mode] || "#0F766E";
       linePaths.push(
-        `<path d="${dAttr}" fill="none" stroke="${segCol}" stroke-opacity="0.16" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>`,
-        `<path d="${dAttr}" fill="none" stroke="${segCol}" stroke-width="${isWalk ? "2.1" : "2.6"}" ` +
-        `${isWalk || seg.mode === "bus" || seg.mode === "bike" ? 'stroke-dasharray="5 4"' : ""} stroke-linecap="round" stroke-linejoin="round"/>`
+        useRealMap
+          ? `<path d="${dAttr}" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>`
+          : `<path d="${dAttr}" fill="none" stroke="${segCol}" stroke-opacity="0.16" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<path d="${dAttr}" fill="none" stroke="${segCol}" stroke-width="${isWalk ? "2.4" : "3.1"}" ` +
+        `${isWalk || seg.mode === "bus" || seg.mode === "bike" ? 'stroke-dasharray="6 4"' : ""} stroke-linecap="round" stroke-linejoin="round"/>`
       );
-      const midIdx = Math.max(1, Math.floor(pts.length / 2));
-      const a = pts[midIdx - 1], b = pts[midIdx];
-      const dist = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (dist > 14) {
-        const mx = (a[0] + b[0]) / 2;
-        const my = (a[1] + b[1]) / 2;
-        const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+      const mid = polylineMidpoint(pts);
+      if (mid && mid.total > 22) {
+        const angDeg = (mid.ang * 180) / Math.PI;
         arrows.push(
-          `<g transform="translate(${mx.toFixed(1)},${my.toFixed(1)}) rotate(${ang.toFixed(1)})">` +
-          `<path d="M-4,-3.5 L3,0 L-4,3.5" fill="none" stroke="${segCol}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>`
+          `<g transform="translate(${mid.x.toFixed(1)},${mid.y.toFixed(1)}) rotate(${angDeg.toFixed(1)})">` +
+          `<path d="M-4,-3.5 L3.2,0 L-4,3.5" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>` +
+          `<path d="M-4,-3.5 L3.2,0 L-4,3.5" fill="none" stroke="${segCol}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>`
         );
-        if (dist > 52) {
-          let bx = mx, by = my - 12;
+        if (mid.total > 46) {
+          let bx = mid.x, by = mid.y - 13;
+          bx = Math.max(42, Math.min(W - 42, bx));
+          by = Math.max(18, Math.min(H - 28, by));
           for (const pb of placedLegBadges) {
-            if (Math.hypot(bx - pb.x, by - pb.y) < 28) by += 18;
+            if (Math.hypot(bx - pb.x, by - pb.y) < 30) by = Math.min(H - 26, by + 20);
           }
           placedLegBadges.push({ x: bx, y: by });
           const txt = `${MODE_LABEL[seg.mode] || "交通"}${seg.from_prev_min ? " " + seg.from_prev_min + "分" : ""}`;
-          const bw = Math.max(46, txt.length * 7 + 14);
+          const bw = Math.max(48, txt.length * 7.2 + 14);
           legBadges.push(
             `<g transform="translate(${bx.toFixed(1)},${by.toFixed(1)})">` +
-            `<rect x="${(-bw / 2).toFixed(1)}" y="-8.5" width="${bw.toFixed(1)}" height="17" rx="8.5" fill="rgba(252,251,248,0.94)" stroke="${segCol}" stroke-opacity="0.42" stroke-width="0.9"/>` +
-            `<text x="0" y="3" text-anchor="middle" font-size="9" font-weight="600" fill="${segCol}">${esc(txt)}</text></g>`
+            `<rect x="${(-bw / 2).toFixed(1)}" y="-9" width="${bw.toFixed(1)}" height="18" rx="9" fill="rgba(255,255,255,0.96)" stroke="${segCol}" stroke-opacity="0.55" stroke-width="1"/>` +
+            `<text x="0" y="3.2" text-anchor="middle" font-size="9.5" font-weight="650" fill="${segCol}">${esc(txt)}</text></g>`
           );
         }
       }
     });
 
-    // 站点圆标 + 避让站名
+    // 站点圆标 + 避让站名（真实底图下采用高对比实心圆标 + 白描边，与主工作台图二视觉统一）
     const projStops = geo.stops.map((st, idx) => ({
       ...st, idx: Number.isFinite(st.stopSeq) && st.stopSeq ? st.stopSeq : idx + 1,
       x: px(st.lng), y: py(st.lat),
@@ -336,40 +470,56 @@
     const nodes = labeled.map((st) => {
       const isHotel = st.type === "hotel";
       const isFood = st.type === "food";
-      const stroke = isHotel ? "#4F46E5" : (isFood ? "#B45309" : "#0F766E");
-      const marker = isHotel
-        ? `<rect x="${(st.x - 10.5).toFixed(1)}" y="${(st.y - 10.5).toFixed(1)}" width="21" height="21" rx="4" fill="#FCFBF8" stroke="${stroke}" stroke-width="2"/>` +
-          `<text x="${st.x.toFixed(1)}" y="${(st.y + 3.8).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="${stroke}">住</text>`
-        : `<circle cx="${st.x.toFixed(1)}" cy="${st.y.toFixed(1)}" r="11" fill="#FCFBF8" stroke="${stroke}" stroke-width="2.1"/>` +
-          `<text x="${st.x.toFixed(1)}" y="${(st.y + 3.8).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${stroke}">${st.idx}</text>`;
+      const col = isHotel ? "#4F46E5" : (isFood ? "#D97706" : "#0F766E");
+      const marker = useRealMap
+        ? (isHotel
+            ? `<rect x="${(st.x - 11).toFixed(1)}" y="${(st.y - 11).toFixed(1)}" width="22" height="22" rx="5" fill="${col}" stroke="#FFFFFF" stroke-width="2.2"/>` +
+              `<text x="${st.x.toFixed(1)}" y="${(st.y + 3.8).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">住</text>`
+            : `<circle cx="${st.x.toFixed(1)}" cy="${st.y.toFixed(1)}" r="11.5" fill="${col}" stroke="#FFFFFF" stroke-width="2.2"/>` +
+              `<text x="${st.x.toFixed(1)}" y="${(st.y + 3.8).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">${st.idx}</text>`)
+        : (isHotel
+            ? `<rect x="${(st.x - 10.5).toFixed(1)}" y="${(st.y - 10.5).toFixed(1)}" width="21" height="21" rx="4" fill="#FCFBF8" stroke="${col}" stroke-width="2"/>` +
+              `<text x="${st.x.toFixed(1)}" y="${(st.y + 3.8).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="${col}">住</text>`
+            : `<circle cx="${st.x.toFixed(1)}" cy="${st.y.toFixed(1)}" r="11" fill="#FCFBF8" stroke="${col}" stroke-width="2.1"/>` +
+              `<text x="${st.x.toFixed(1)}" y="${(st.y + 3.8).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${col}">${st.idx}</text>`);
 
+      const haloCol = useRealMap ? "#FFFFFF" : "#F3F1EA";
       const textEl = `<text x="${st.lx.toFixed(1)}" y="${st.ly.toFixed(1)}" text-anchor="${st.anchor}" ` +
-        `font-size="10.5" font-weight="600" fill="#1E293B" stroke="#F3F1EA" stroke-width="3.2" paint-order="stroke">${esc(st.label)}</text>`;
+        `font-size="10.8" font-weight="700" fill="#0F172A" stroke="${haloCol}" stroke-width="3.8" paint-order="stroke">${esc(st.label)}</text>`;
 
       return `<g>${marker}${textEl}</g>`;
     }).join("");
 
-    const badgeText = geo.hasRealRoad
-      ? `D${d.day_index} 专属路线图 · 按真实路网连线`
-      : `D${d.day_index} 专属路线示意 · 按游览序号连线`;
+    const badgeText = useRealMap
+      ? `D${d.day_index} 专属路线图 · 高德真实底图与路网`
+      : (geo.hasRealRoad ? `D${d.day_index} 专属路线图 · 按真实路网连线` : `D${d.day_index} 专属路线示意 · 按游览序号连线`);
+
+    const bgImgHtml = useRealMap
+      ? `<img class="hb-map-bg" src="${esc(basemapUrlFor(view))}" alt="第 ${d.day_index} 天城市地图底图" onerror="this.style.display='none'" />`
+      : "";
+
+    const offlineBackdrop = useRealMap
+      ? ""
+      : `<defs>
+           <pattern id="${gridId}" width="34" height="34" patternUnits="userSpaceOnUse">
+             <path d="M34 0H0V34" fill="none" stroke="#E5E2D8" stroke-width="0.9"/>
+           </pattern>
+         </defs>
+         <rect width="${W}" height="${H}" fill="#F3F1EA"/>
+         <rect width="${W}" height="${H}" fill="url(#${gridId})"/>
+         <path d="M-10 ${contourY} C 120 ${contourY - 36}, 230 ${contourY + 34}, 370 ${contourY - 10} S 560 ${contourY + 26}, ${W + 10} ${contourY - 14}"
+               fill="none" stroke="#D3E0DC" stroke-width="18" stroke-linecap="round" opacity="0.55"/>`;
 
     return `
       <figure class="hb-map-wrap">
         <div class="hb-map-box">
+          ${bgImgHtml}
           <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="第 ${d.day_index} 天路线图">
-            <defs>
-              <pattern id="${gridId}" width="34" height="34" patternUnits="userSpaceOnUse">
-                <path d="M34 0H0V34" fill="none" stroke="#E5E2D8" stroke-width="0.9"/>
-              </pattern>
-            </defs>
-            <rect width="${W}" height="${H}" fill="#F3F1EA"/>
-            <rect width="${W}" height="${H}" fill="url(#${gridId})"/>
-            <path d="M-10 ${contourY} C 120 ${contourY - 36}, 230 ${contourY + 34}, 370 ${contourY - 10} S 560 ${contourY + 26}, ${W + 10} ${contourY - 14}"
-                  fill="none" stroke="#D3E0DC" stroke-width="18" stroke-linecap="round" opacity="0.55"/>
-            <g transform="translate(${W - 30}, 26)" opacity="0.55">
+            ${offlineBackdrop}
+            <g transform="translate(${W - 30}, 26)" opacity="${useRealMap ? "0.86" : "0.55"}">
               <circle r="11" fill="#FCFBF8" stroke="#CBD5E1" stroke-width="1"/>
               <path d="M0,-6 L2.5,2 L0,0.5 L-2.5,2 Z" fill="#0F766E"/>
-              <text x="0" y="-13" text-anchor="middle" font-size="8" font-weight="700" fill="#64748B">N</text>
+              <text x="0" y="-13" text-anchor="middle" font-size="8" font-weight="700" fill="#475569">N</text>
             </g>
             ${linePaths.join("")}
             ${arrows.join("")}
@@ -847,6 +997,10 @@
     const geo = getDayGeometry(d);
     if (geo.stops.length < 2 || geo.allCoords.length < 2) return 0;
 
+    const PAD_X = 72, PAD_Y = 46;
+    const bm = DAY_BASEMAPS[d.day_index];
+    const useRealMap = Boolean(ROUTE_AMAP && bm && bm.ok && bm.img);
+
     ctx.save();
     roundRect(ctx, x, y, w, h, 10);
     ctx.fillStyle = "#F3F1EA";
@@ -856,66 +1010,79 @@
     ctx.stroke();
     ctx.clip();
 
-    // 1. 建筑坐标格
-    ctx.strokeStyle = "#E5E2D8";
-    ctx.lineWidth = 0.9;
-    for (let gx = x + 34; gx < x + w; gx += 34) {
-      ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx, y + h); ctx.stroke();
-    }
-    for (let gy = y + 34; gy < y + h; gy += 34) {
-      ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); ctx.stroke();
-    }
+    // 在 680×268 标准坐标系内等比缩放绘制，保证与高德静态底图（680×268 @2x）像素级重合
+    ctx.translate(x, y);
+    ctx.scale(w / MAP_W, h / MAP_H);
 
-    // 2. 柔和地形水系弧线（与预览 SVG 一致）
-    const contourY = y + 66 + ((d.day_index * 37) % 84);
-    ctx.strokeStyle = "rgba(211, 224, 220, 0.62)";
-    ctx.lineWidth = 18;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(x - 10, contourY);
-    ctx.bezierCurveTo(x + w * 0.22, contourY - 34, x + w * 0.42, contourY + 34, x + w * 0.62, contourY - 8);
-    ctx.bezierCurveTo(x + w * 0.80, contourY + 26, x + w * 0.92, contourY - 12, x + w + 10, contourY - 10);
-    ctx.stroke();
+    if (useRealMap) {
+      ctx.drawImage(bm.img, 0, 0, MAP_W, MAP_H);
+    } else {
+      // 1. 建筑坐标格
+      ctx.strokeStyle = "#E5E2D8";
+      ctx.lineWidth = 0.9;
+      for (let gx = 34; gx < MAP_W; gx += 34) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, MAP_H); ctx.stroke();
+      }
+      for (let gy = 34; gy < MAP_H; gy += 34) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(MAP_W, gy); ctx.stroke();
+      }
+      // 2. 柔和地形水系弧线
+      const contourY = 72 + ((d.day_index * 37) % 90);
+      ctx.strokeStyle = "rgba(211, 224, 220, 0.62)";
+      ctx.lineWidth = 18;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-10, contourY);
+      ctx.bezierCurveTo(MAP_W * 0.22, contourY - 34, MAP_W * 0.42, contourY + 34, MAP_W * 0.62, contourY - 8);
+      ctx.bezierCurveTo(MAP_W * 0.80, contourY + 26, MAP_W * 0.92, contourY - 12, MAP_W + 10, contourY - 10);
+      ctx.stroke();
+    }
 
     // 3. 右上角指北针 N
     ctx.save();
-    ctx.translate(x + w - 28, y + 26);
-    ctx.globalAlpha = 0.68;
+    ctx.translate(MAP_W - 30, 26);
+    ctx.globalAlpha = useRealMap ? 0.88 : 0.68;
     ctx.fillStyle = "#FCFBF8";
     ctx.strokeStyle = "#CBD5E1";
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = "#0F766E";
     ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(2.6, 2); ctx.lineTo(0, 0.5); ctx.lineTo(-2.6, 2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#64748B";
+    ctx.fillStyle = "#475569";
     ctx.font = "700 8px -apple-system,sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("N", 0, -13);
     ctx.restore();
 
-    const PAD_X = 68, PAD_Y = 44;
-    const lngs = geo.allCoords.map((p) => p[0]);
-    const lats = geo.allCoords.map((p) => p[1]);
-    const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
-    const minLat = Math.min(...lats), maxLat = Math.max(...lats);
-    const spanX = Math.max(maxLng - minLng, 0.002);
-    const spanY = Math.max(maxLat - minLat, 0.002);
-    const scale = Math.min((w - PAD_X * 2) / spanX, (h - PAD_Y * 2) / spanY);
-    const ox = x + (w - spanX * scale) / 2;
-    const oy = (h - spanY * scale) / 2;
-    const px = (lng) => ox + (lng - minLng) * scale;
-    const py = (lat) => y + h - (oy + (lat - minLat) * scale);
+    let px, py;
+    if (useRealMap) {
+      const view = calcMercatorView(geo.allCoords, MAP_W, MAP_H, PAD_X, PAD_Y);
+      px = view.px;
+      py = view.py;
+    } else {
+      const lngs = geo.allCoords.map((p) => p[0]);
+      const lats = geo.allCoords.map((p) => p[1]);
+      const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+      const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+      const spanX = Math.max(maxLng - minLng, 0.002);
+      const spanY = Math.max(maxLat - minLat, 0.002);
+      const scale = Math.min((MAP_W - PAD_X * 2) / spanX, (MAP_H - PAD_Y * 2) / spanY);
+      const ox = (MAP_W - spanX * scale) / 2;
+      const oy = (MAP_H - spanY * scale) / 2;
+      px = (lng) => ox + (lng - minLng) * scale;
+      py = (lat) => MAP_H - (oy + (lat - minLat) * scale);
+    }
 
-    // 4. 折线、方向小箭头与沿线交通方式胶囊
+    // 4. 折线、50% 弧长方向箭头与沿线交通方式胶囊
     const pngPlacedLegBadges = [];
     geo.segments.forEach((seg) => {
       const pts = seg.path.map((pt) => [px(pt[0]), py(pt[1])]);
       const segCol = MODE_COLOR[seg.mode] || "#0F766E";
       ctx.beginPath();
       pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])));
-      ctx.strokeStyle = segCol;
-      ctx.globalAlpha = 0.16;
-      ctx.lineWidth = 6.5;
+      ctx.strokeStyle = useRealMap ? "rgba(255,255,255,0.92)" : segCol;
+      ctx.globalAlpha = useRealMap ? 1 : 0.16;
+      ctx.lineWidth = useRealMap ? 6.2 : 6.5;
       ctx.setLineDash([]);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
@@ -925,40 +1092,37 @@
       ctx.beginPath();
       pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])));
       ctx.strokeStyle = segCol;
-      ctx.lineWidth = seg.mode === "walk" ? 2.1 : 2.6;
-      ctx.setLineDash(seg.mode === "walk" || seg.mode === "bus" || seg.mode === "bike" ? [5, 4] : []);
+      ctx.lineWidth = seg.mode === "walk" ? 2.4 : 3.1;
+      ctx.setLineDash(seg.mode === "walk" || seg.mode === "bus" || seg.mode === "bike" ? [6, 4] : []);
       ctx.stroke();
 
-      // 中点方向箭头 + 交通方式小胶囊
-      const midIdx = Math.max(1, Math.floor(pts.length / 2));
-      const a = pts[midIdx - 1], b = pts[midIdx];
-      const dist = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (dist > 14) {
-        const mx = (a[0] + b[0]) / 2;
-        const my = (a[1] + b[1]) / 2;
+      const mid = polylineMidpoint(pts);
+      if (mid && mid.total > 22) {
         ctx.save();
         ctx.setLineDash([]);
-        ctx.translate(mx, my);
-        ctx.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]));
+        ctx.translate(mid.x, mid.y);
+        ctx.rotate(mid.ang);
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.moveTo(-4, -3.5); ctx.lineTo(3.2, 0); ctx.lineTo(-4, 3.5); ctx.stroke();
         ctx.strokeStyle = segCol;
         ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.moveTo(-4, -3.5); ctx.lineTo(3, 0); ctx.lineTo(-4, 3.5);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-4, -3.5); ctx.lineTo(3.2, 0); ctx.lineTo(-4, 3.5); ctx.stroke();
         ctx.restore();
 
-        if (dist > 52) {
-          let bx = mx, by = my - 12;
+        if (mid.total > 46) {
+          let bx = Math.max(42, Math.min(MAP_W - 42, mid.x));
+          let by = Math.max(18, Math.min(MAP_H - 28, mid.y - 13));
           for (const pb of pngPlacedLegBadges) {
-            if (Math.hypot(bx - pb.x, by - pb.y) < 28) by += 18;
+            if (Math.hypot(bx - pb.x, by - pb.y) < 30) by = Math.min(MAP_H - 26, by + 20);
           }
           pngPlacedLegBadges.push({ x: bx, y: by });
           const txt = `${MODE_LABEL[seg.mode] || "交通"}${seg.from_prev_min ? " " + seg.from_prev_min + "分" : ""}`;
-          const pw = drawPill(ctx, 0, 0, txt, { measure: true, h: 17, padX: 7, font: "600 9px -apple-system,PingFang SC,Microsoft YaHei,sans-serif" });
-          drawPill(ctx, bx - pw / 2, by - 8.5, txt, {
-            h: 17, padX: 7,
-            font: "600 9px -apple-system,PingFang SC,Microsoft YaHei,sans-serif",
-            bg: "rgba(252,251,248,0.94)", border: segCol, color: segCol,
+          const pw = drawPill(ctx, 0, 0, txt, { measure: true, h: 18, padX: 7, font: "600 9.5px -apple-system,PingFang SC,Microsoft YaHei,sans-serif" });
+          drawPill(ctx, bx - pw / 2, by - 9, txt, {
+            h: 18, padX: 7,
+            font: "600 9.5px -apple-system,PingFang SC,Microsoft YaHei,sans-serif",
+            bg: "rgba(255,255,255,0.96)", border: segCol, color: segCol,
           });
         }
       }
@@ -966,46 +1130,46 @@
     ctx.setLineDash([]);
 
     // 5. 节点与智能避让站名
-    const proj = geo.stops.map((st, idx) => ({ ...st, idx: idx + 1, x: px(st.lng) - x, y: py(st.lat) - y }));
-    const labeled = placeLabels(proj, w, h);
+    const proj = geo.stops.map((st, idx) => ({ ...st, idx: idx + 1, x: px(st.lng), y: py(st.lat) }));
+    const labeled = placeLabels(proj, MAP_W, MAP_H);
     labeled.forEach((st) => {
-      const sx = x + st.x, sy = y + st.y;
+      const sx = st.x, sy = st.y;
       const isHotel = st.type === "hotel";
       const isFood = st.type === "food";
-      const stroke = isHotel ? "#4F46E5" : (isFood ? "#B45309" : "#0F766E");
-      ctx.fillStyle = "#FCFBF8";
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = 2.1;
+      const col = isHotel ? "#4F46E5" : (isFood ? "#D97706" : "#0F766E");
+      ctx.fillStyle = useRealMap ? col : "#FCFBF8";
+      ctx.strokeStyle = useRealMap ? "#FFFFFF" : col;
+      ctx.lineWidth = 2.2;
       if (isHotel) {
-        roundRect(ctx, sx - 10.5, sy - 10.5, 21, 21, 4);
+        roundRect(ctx, sx - 11, sy - 11, 22, 22, 5);
         ctx.fill(); ctx.stroke();
       } else {
-        ctx.beginPath(); ctx.arc(sx, sy, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(sx, sy, 11.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
-      ctx.fillStyle = stroke;
+      ctx.fillStyle = useRealMap ? "#FFFFFF" : col;
       ctx.font = "700 10.5px -apple-system,PingFang SC,Microsoft YaHei,sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(isHotel ? "住" : String(st.idx), sx, sy + 0.5);
 
-      ctx.font = "600 10.5px -apple-system,PingFang SC,Microsoft YaHei,sans-serif";
+      ctx.font = "700 10.8px -apple-system,PingFang SC,Microsoft YaHei,sans-serif";
       ctx.textAlign = st.anchor === "middle" ? "center" : (st.anchor === "start" ? "left" : "right");
       ctx.textBaseline = "alphabetic";
-      ctx.strokeStyle = "#F3F1EA";
-      ctx.lineWidth = 3.4;
-      ctx.strokeText(st.label, x + st.lx, y + st.ly);
-      ctx.fillStyle = "#1E293B";
-      ctx.fillText(st.label, x + st.lx, y + st.ly);
+      ctx.strokeStyle = useRealMap ? "#FFFFFF" : "#F3F1EA";
+      ctx.lineWidth = 3.8;
+      ctx.strokeText(st.label, st.lx, st.ly);
+      ctx.fillStyle = "#0F172A";
+      ctx.fillText(st.label, st.lx, st.ly);
     });
 
     // 6. 左下角徽章胶囊
-    const badge = geo.hasRealRoad
-      ? `D${d.day_index} 专属路线图 · 按真实路网连线`
-      : `D${d.day_index} 专属路线示意 · 按游览序号连线`;
-    drawPill(ctx, x + 10, y + h - 26, badge, {
+    const badge = useRealMap
+      ? `D${d.day_index} 专属路线图 · 高德真实底图与路网`
+      : (geo.hasRealRoad ? `D${d.day_index} 专属路线图 · 按真实路网连线` : `D${d.day_index} 专属路线示意 · 按游览序号连线`);
+    drawPill(ctx, 10, MAP_H - 26, badge, {
       h: 19, padX: 8,
       font: "500 9.5px -apple-system,PingFang SC,Microsoft YaHei,sans-serif",
-      bg: "rgba(252,251,248,0.92)", border: "rgba(26,26,28,0.08)", color: "#64748B",
+      bg: "rgba(252,251,248,0.92)", border: "rgba(26,26,28,0.10)", color: "#334155",
     });
     ctx.restore();
     return h;
@@ -1285,10 +1449,10 @@
         }
         cy += 16;
 
-        // 3. 当日专属矢量路线地图 + 动线图注与图例
+        // 3. 当日专属矢量路线地图（按 680:268 严格同比例，无损叠放高德真实底图）
         const geo = getDayGeometry(d);
         if (geo.stops.length >= 2 && geo.allCoords.length >= 2) {
-          const mapH = 248;
+          const mapH = Math.round((IW * MAP_H) / MAP_W);
           if (!dry) {
             drawCanvasDayMap(ctx, d, IX, cy, IW, mapH);
             ctx.fillStyle = "#1A1A1C";
@@ -1677,13 +1841,25 @@
     return y;
   }
 
-  function exportLongPng() {
+  async function exportLongPng() {
     if (!DATA) return;
     const btn = document.getElementById("export-png");
     const prevTxt = btn ? btn.textContent : "";
     if (btn) { btn.disabled = true; btn.textContent = "正在生成高清长图…"; }
 
     try {
+      // 确保所有高德真实底图已加载完成再绘制长图
+      if (ROUTE_AMAP) {
+        const waits = (DATA.days || []).map((d) => {
+          const geo = getDayGeometry(d);
+          if (geo.stops.length < 2 || geo.allCoords.length < 2) return null;
+          const view = calcMercatorView(geo.allCoords, MAP_W, MAP_H, 72, 46);
+          const entry = ensureDayBasemap(d.day_index, view);
+          return entry && entry.promise;
+        }).filter(Boolean);
+        if (waits.length) await Promise.all(waits);
+      }
+
       const W = 760;
       const DPR = 2;
 

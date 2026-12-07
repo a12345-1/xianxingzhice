@@ -210,6 +210,7 @@
   function setWorkspaceMode(mode, syncUrl = true) {
     const next = mode === "group" ? "group" : "solo";
     STATE.mode = next;
+    document.documentElement.classList.toggle("ws-is-group", next === "group");
 
     document.querySelectorAll("#ws-mode-switch [data-ws-mode]").forEach((btn) => {
       const on = btn.dataset.wsMode === next;
@@ -221,18 +222,6 @@
     const groupPane = $("mode-group-pane");
     if (soloPane) soloPane.style.display = next === "solo" ? "" : "none";
     if (groupPane) groupPane.style.display = next === "group" ? "" : "none";
-
-    const titleEl = $("ws-hero-title");
-    const subEl = $("ws-hero-sub");
-    if (titleEl && subEl) {
-      if (next === "group") {
-        titleEl.innerHTML = `把大家的口味<span class="hero-accent">一起排进去</span>`;
-        subEl.textContent = "填入每位成员的口味、运动量、想看与忌口，按可解释折中规则一次排出大家都点头的行程。";
-      } else {
-        titleEl.innerHTML = `一句话，排好<span class="hero-accent">一趟旅行</span>`;
-        subEl.textContent = "说清想去哪、几天、花多少，剩下的交给它。";
-      }
-    }
 
     if (syncUrl) {
       const url = new URL(location.href);
@@ -1005,14 +994,16 @@
     const groupPane = $("mode-group-pane");
     if (!soloPane || !groupPane) return;
 
-    try {
-      const r = await API.cities();
-      if (r && Array.isArray(r.cities) && r.cities.length) {
-        CITIES = r.cities;
-        if (!CITIES.includes(STATE.selectedCity)) STATE.selectedCity = CITIES[0];
-      }
-    } catch (e) { /* 保留默认城市列表 */ }
+    // 绑定顶栏单人/多人一键切换按钮
+    document.querySelectorAll("#ws-mode-switch [data-ws-mode]").forEach((btn) => {
+      btn.onclick = () => {
+        const target = btn.dataset.wsMode === "group" ? "group" : "solo";
+        if (STATE.mode === target) return;
+        setWorkspaceMode(target, true);
+      };
+    });
 
+    // 立即按 URL 同步首帧模式（零闪烁，不等待城市接口返回）
     const urlMode = param("mode");
     const urlCode = param("code");
     if (urlCode) {
@@ -1025,5 +1016,14 @@
     } else {
       setWorkspaceMode("solo", false);
     }
+
+    try {
+      const r = await API.cities();
+      if (r && Array.isArray(r.cities) && r.cities.length) {
+        CITIES = r.cities;
+        if (!CITIES.includes(STATE.selectedCity)) STATE.selectedCity = CITIES[0];
+        if (STATE.mode === "group" && STATE.submode === "quick") renderMembers();
+      }
+    } catch (e) { /* 保留默认城市列表 */ }
   });
 })();

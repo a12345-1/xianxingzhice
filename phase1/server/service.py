@@ -567,7 +567,7 @@ def _retime(tid, day, start_min=None):
 
 
 def add_item(tid, day, poi_id):
-    """往某天末尾加一个地点（同区域候选），并把当天时间重排。"""
+    """往某天末尾加一个地点（支持景点/餐饮/住宿），并把当天时间重排。"""
     trip = db.trip_get(tid)
     poi = db.poi_by_id(poi_id)
     if not trip or not poi:
@@ -575,10 +575,14 @@ def add_item(tid, day, poi_id):
     rows = [x for x in db.items_get(tid) if x["day_index"] == day]
     if any(x.get("poi_id") == poi_id for x in rows):
         return False
+    is_hotel = poi["type"] == "hotel"
+    price = float(poi["price"] or 0)
+    if is_hotel and price <= 0:
+        price, _ = plan_agent.estimate_hotel_price(poi)
     db.item_add(tid, day, {
-        "type": poi["type"], "name": poi["name"], "start": "12:00",
-        "duration_min": poi["stay_min"], "cost": poi["price"], "poi_id": poi["id"],
-        "area": poi["area"], "tags": poi["tags"], "note": "对话新增", "source": "user",
+        "type": poi["type"], "name": poi["name"], "start": "19:30" if is_hotel else "12:00",
+        "duration_min": 0 if is_hotel else poi["stay_min"], "cost": price, "poi_id": poi["id"],
+        "area": poi["area"], "tags": poi["tags"], "note": "住宿" if is_hotel else "手动新增", "source": "user",
     })
     _retime(tid, day)
     return True
@@ -726,28 +730,33 @@ def apply_patch(tid, item_id, action, patch):
     return False
 
 
-def day_candidates(tid, day, type_="attraction", limit=6, q=None):
-    """加一个地点：按天给出同城、指定类型、当天还没用过的候选（同区域优先）。"""
+def day_candidates(tid, day, type_="attraction", limit=8, q=None):
+    """加一个地点：按天给出同城、指定类型、还没用过的候选（住宿允许多晚复用，仅排除当天已加）。"""
     trip = db.trip_get(tid)
     if not trip:
         return []
-    day_items = [x for x in db.items_get(tid) if x["day_index"] == int(day)]
-    used = {x["poi_id"] for x in db.items_get(tid) if x.get("poi_id")}
+    all_items = db.items_get(tid)
+    day_items = [x for x in all_items if x["day_index"] == int(day)]
+    used = {x["poi_id"] for x in (day_items if type_ == "hotel" else all_items) if x.get("poi_id")}
     area = day_items[0].get("area") if day_items else ""
 
     poolid = [p for p in db.poi_list(trip["city"]) if p["id"] not in used]
-    if q:
-        poolid = [p for p in poolid if q in (p["name"] or "") or q in (p.get("tags") or "")]
     if type_:
-        want = [p for p in poolid if p["type"] == type_]
-        if want:
-            poolid = want
-    poolid.sort(key=lambda p: (0 if p["area"] == area else 1, p["name"]))
-    return [{
-        "poi_id": p["id"], "name": p["name"], "type": p["type"], "area": p["area"],
-        "price": int(float(p["price"] or 0)), "stay_min": p["stay_min"],
-        "open_hours": p.get("open_hours"),
-    } for p in poolid[:limit]]
+        poolid = [p for p in poolid if p["type"] == type_]
+    if q:
+        poolid = [p for p in poolid if q in (p["name"] or "") or q in (p.get("tags") or "") or q in (p.get("area") or "")]
+    poolid.sort(key=lambda p: (0 if p["area"] == area else 1, -(float(p.get("rating") or 0)), p["name"]))
+    out = []
+    for p in poolid[:limit]:
+        price = float(p["price"] or 0)
+        if p["type"] == "hotel" and price <= 0:
+            price, _ = plan_agent.estimate_hotel_price(p)
+        out.append({
+            "poi_id": p["id"], "name": p["name"], "type": p["type"], "area": p["area"],
+            "price": int(round(price)), "stay_min": p["stay_min"],
+            "open_hours": p.get("open_hours"),
+        })
+    return out
 
 
 def candidates(tid, item_id, limit=8, q=None):
@@ -1142,9 +1151,10 @@ def route_payload(tid, day=None):
         d = "%s,%s" % (b["lng"], b["lat"])
         tr = spec._transport(a, b)
         fare = spec._fare(a, b, tr, people=people)
-        amap_mode = "walk" if tr["mode"] in ("walk", "bike") else "drive"
-        path = amap.direction(o, d, amap_mode) or [[float(a["lng"]), float(a["lat"])],
-                                                   [float(b["lng"]), float(b["lat"])]]
+        path = amap.direction(o, d, tr["mode"], city=trip.get("city") or "") or [
+            [float(a["lng"]), float(a["lat"])],
+            [float(b["lng"]), float(b["lat"])],
+        ]
         segments.append({
             "day": a["day"], "from": a["name"], "to": b["name"],
             "from_seq": a.get("seq"), "to_seq": b.get("seq"),

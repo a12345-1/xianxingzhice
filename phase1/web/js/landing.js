@@ -69,49 +69,55 @@
       ready: false,
     };
 
-    const jetPuffs = [];     // 双发喷出的蓬松气团与星火粒子
-    const sonicRings = [];   // 点击瞬间的倾斜音爆气浪环
-    const planeToasts = [];  // 点击客机后上方轻盈浮现的旅行彩蛋短语
-    const BOOST_PHRASES = [
-      "加力推进 · 顺风万里",
-      "全速巡航 · 向风景出发",
-      "冲破云层 · 下一站见",
-      "引擎全开 · 轻松启程",
-    ];
-    let boostCount = 0;
+    const contrails = [[], []];  // 左右引擎高空双丝带凝结尾迹
+    const jetStreaks = [];       // 纤细速度流光与鎏金星尘
+    const sonicRings = [];       // 点击瞬间的极细建筑感音爆环
     let puffAccum = 0;
 
-    function spawnEngineExhaust(isBurst) {
+    function engineNozzleCoords() {
       const cosA = Math.cos(plane.angle);
       const sinA = Math.sin(plane.angle);
       const scaleAll = 1.32 + plane.boost * 0.14;
       const bankY = Math.max(0.76, 1 - Math.abs(plane.bank) * 0.22);
-      // 从左右两台翼下发动机精确算出喷口世界坐标
-      [-7.2, 7.2].forEach((ey) => {
-        const lx = -5.5 * scaleAll;
+      return [-7.2, 7.2].map((ey) => {
+        const lx = -6.2 * scaleAll;
         const ly = ey * scaleAll * bankY;
-        const ex = plane.x + lx * cosA - ly * sinA;
-        const eyW = plane.y + lx * sinA + ly * cosA;
-        const n = isBurst ? 6 : 1;
+        return {
+          x: plane.x + lx * cosA - ly * sinA,
+          y: plane.y + lx * sinA + ly * cosA,
+        };
+      });
+    }
+
+    function spawnEngineExhaust(isBurst) {
+      const nozzles = engineNozzleCoords();
+      nozzles.forEach((nz, side) => {
+        // 丝滑双线高空凝结尾迹节点
+        contrails[side].push({ x: nz.x, y: nz.y, age: 0, dur: 0.95 });
+        if (contrails[side].length > 36) contrails[side].shift();
+
+        // 纤细流光速度线与极小鎏金星芒（彻底告别浑浊绿雾团）
+        const n = isBurst ? 5 : 1;
         for (let k = 0; k < n; k++) {
-          const spread = (Math.random() - 0.5) * (isBurst ? 0.55 : 0.24);
+          const spread = (Math.random() - 0.5) * (isBurst ? 0.36 : 0.14);
           const backAng = plane.angle + Math.PI + spread;
-          const spd = (isBurst ? 95 : 65) + Math.random() * (isBurst ? 115 : 55);
-          const spark = isBurst && k % 3 === 0;
-          jetPuffs.push({
-            x: ex + (Math.random() - 0.5) * 3,
-            y: eyW + (Math.random() - 0.5) * 3,
+          const spd = (isBurst ? 135 : 85) + Math.random() * (isBurst ? 110 : 55);
+          const gold = (isBurst && k % 2 === 0) || (!isBurst && Math.random() < 0.35);
+          jetStreaks.push({
+            x: nz.x + (Math.random() - 0.5) * 2,
+            y: nz.y + (Math.random() - 0.5) * 2,
             vx: Math.cos(backAng) * spd,
             vy: Math.sin(backAng) * spd,
-            r: spark ? (1.8 + Math.random() * 1.4) : (3.6 + Math.random() * 3.4),
-            grow: spark ? 0.6 : (16 + Math.random() * 14),
+            ang: backAng,
+            len: gold ? (5 + Math.random() * 6) : (8 + Math.random() * 10),
+            w: gold ? 1.25 : 1.1,
             age: 0,
-            dur: spark ? (0.45 + Math.random() * 0.25) : (0.72 + Math.random() * 0.42),
-            spark,
+            dur: 0.36 + Math.random() * 0.24,
+            gold,
           });
         }
       });
-      if (jetPuffs.length > 140) jetPuffs.splice(0, jetPuffs.length - 140);
+      if (jetStreaks.length > 90) jetStreaks.splice(0, jetStreaks.length - 90);
     }
 
     const pointer = {
@@ -176,7 +182,7 @@
       const cx = ev.clientX - rect.left;
       const cy = ev.clientY - rect.top;
 
-      // 点击客机本体（放宽至 56px 命中半径，移动中也能轻松点到）：触发双发加力喷气 + 音爆气浪 + 加速巡航
+      // 点击客机本体：触发高空双丝带凝结尾迹 + 极细音爆环 + 丝滑加速巡航（无浮夸弹窗文字）
       if (Math.hypot(cx - plane.x, cy - plane.y) <= 56) {
         plane.boost = 1.0;
         plane.wiggle = 1.0;
@@ -186,18 +192,9 @@
           y: plane.y,
           angle: plane.angle,
           age: 0,
-          dur: 0.72,
+          dur: 0.58,
         });
-        if (sonicRings.length > 4) sonicRings.shift();
-        planeToasts.push({
-          x: plane.x,
-          y: plane.y - 28,
-          text: BOOST_PHRASES[boostCount % BOOST_PHRASES.length],
-          age: 0,
-          dur: 1.45,
-        });
-        boostCount++;
-        if (planeToasts.length > 3) planeToasts.shift();
+        if (sonicRings.length > 3) sonicRings.shift();
         return;
       }
 
@@ -1284,7 +1281,49 @@
     }
 
     function updateAndDrawJetFx(dark, dt) {
-      // 1. 倾斜音爆气浪双环
+      // 1. 高空双引擎纤细凝结尾迹丝带（干净高级的航空云带，由粗渐细柔光消散）
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      contrails.forEach((ribbon) => {
+        for (let i = ribbon.length - 1; i >= 0; i--) {
+          ribbon[i].age += dt;
+          if (ribbon[i].age >= ribbon[i].dur) ribbon.splice(i, 1);
+        }
+        if (ribbon.length < 2) return;
+        for (let i = 1; i < ribbon.length; i++) {
+          const a = ribbon[i - 1];
+          const b = ribbon[i];
+          if (Math.hypot(b.x - a.x, b.y - a.y) > 90) continue;
+          const life = Math.max(0, 1 - b.age / b.dur);
+          const taper = i / ribbon.length;
+          const alpha = life * life * taper;
+          if (alpha < 0.015) continue;
+
+          // 外层极柔青黛/冰蓝微晕
+          ctx.strokeStyle = dark
+            ? `rgba(94, 234, 212, ${(0.22 * alpha).toFixed(3)})`
+            : `rgba(15, 118, 110, ${(0.18 * alpha).toFixed(3)})`;
+          ctx.lineWidth = 4.6 * taper;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+
+          // 内核瓷白丝光带
+          ctx.strokeStyle = dark
+            ? `rgba(241, 245, 249, ${(0.62 * alpha).toFixed(3)})`
+            : `rgba(255, 255, 255, ${(0.88 * alpha).toFixed(3)})`;
+          ctx.lineWidth = 1.7 * taper;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      });
+      ctx.restore();
+
+      // 2. 极细建筑感倾斜音爆单环（干净利落）
       if (sonicRings.length) {
         ctx.save();
         for (let i = sonicRings.length - 1; i >= 0; i--) {
@@ -1293,94 +1332,57 @@
           if (sr.age >= sr.dur) { sonicRings.splice(i, 1); continue; }
           const p = sr.age / sr.dur;
           const ease = 1 - Math.pow(1 - p, 3);
+          const fade = Math.pow(1 - p, 1.4);
           ctx.save();
           ctx.translate(sr.x, sr.y);
           ctx.rotate(sr.angle);
           ctx.strokeStyle = dark
-            ? `rgba(94, 234, 212, ${((1 - p) * 0.65).toFixed(3)})`
-            : `rgba(15, 118, 110, ${((1 - p) * 0.55).toFixed(3)})`;
-          ctx.lineWidth = 2.2 * (1 - p * 0.6);
+            ? `rgba(94, 234, 212, ${(fade * 0.52).toFixed(3)})`
+            : `rgba(15, 118, 110, ${(fade * 0.42).toFixed(3)})`;
+          ctx.lineWidth = 1.25 * (1 - p * 0.45);
           ctx.beginPath();
-          ctx.ellipse(0, 0, 10 + ease * 28, 20 + ease * 62, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 0, 8 + ease * 22, 18 + ease * 48, 0, 0, Math.PI * 2);
           ctx.stroke();
 
           ctx.strokeStyle = dark
-            ? `rgba(232, 194, 132, ${((1 - p) * 0.45).toFixed(3)})`
-            : `rgba(217, 119, 6, ${((1 - p) * 0.40).toFixed(3)})`;
-          ctx.lineWidth = 1.2;
+            ? `rgba(226, 194, 143, ${(fade * 0.42).toFixed(3)})`
+            : `rgba(196, 146, 82, ${(fade * 0.36).toFixed(3)})`;
+          ctx.lineWidth = 0.9;
+          ctx.setLineDash([3, 4]);
           ctx.beginPath();
-          ctx.ellipse(-6 * ease, 0, 6 + ease * 18, 12 + ease * 42, 0, 0, Math.PI * 2);
+          ctx.ellipse(-4 * ease, 0, 5 + ease * 15, 11 + ease * 32, 0, 0, Math.PI * 2);
           ctx.stroke();
+          ctx.setLineDash([]);
           ctx.restore();
         }
         ctx.restore();
       }
 
-      // 2. 双发喷出的蓬松气团与鎏金微火花
-      if (jetPuffs.length) {
+      // 3. 纤细高速气流划痕与鎏金微星尘
+      if (jetStreaks.length) {
         ctx.save();
-        for (let i = jetPuffs.length - 1; i >= 0; i--) {
-          const pf = jetPuffs[i];
-          pf.age += dt;
-          if (pf.age >= pf.dur) { jetPuffs.splice(i, 1); continue; }
-          const p = pf.age / pf.dur;
-          pf.vx *= Math.pow(0.92, dt * 60);
-          pf.vy *= Math.pow(0.92, dt * 60);
-          pf.x += pf.vx * dt;
-          pf.y += pf.vy * dt;
-          const curR = pf.r + pf.grow * p;
+        ctx.lineCap = "round";
+        for (let i = jetStreaks.length - 1; i >= 0; i--) {
+          const st = jetStreaks[i];
+          st.age += dt;
+          if (st.age >= st.dur) { jetStreaks.splice(i, 1); continue; }
+          const p = st.age / st.dur;
+          st.vx *= Math.pow(0.91, dt * 60);
+          st.vy *= Math.pow(0.91, dt * 60);
+          st.x += st.vx * dt;
+          st.y += st.vy * dt;
           const alpha = Math.pow(1 - p, 1.5);
-          if (pf.spark) {
-            ctx.fillStyle = dark
-              ? `rgba(251, 191, 36, ${(0.9 * alpha).toFixed(3)})`
-              : `rgba(217, 119, 6, ${(0.85 * alpha).toFixed(3)})`;
-            ctx.beginPath();
-            ctx.arc(pf.x, pf.y, curR, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            const g = ctx.createRadialGradient(pf.x, pf.y, 0.5, pf.x, pf.y, curR);
-            if (dark) {
-              g.addColorStop(0, `rgba(241, 245, 249, ${(0.42 * alpha).toFixed(3)})`);
-              g.addColorStop(0.55, `rgba(94, 234, 212, ${(0.22 * alpha).toFixed(3)})`);
-              g.addColorStop(1, "rgba(94, 234, 212, 0)");
-            } else {
-              g.addColorStop(0, `rgba(255, 255, 255, ${(0.78 * alpha).toFixed(3)})`);
-              g.addColorStop(0.55, `rgba(15, 118, 110, ${(0.22 * alpha).toFixed(3)})`);
-              g.addColorStop(1, "rgba(15, 118, 110, 0)");
-            }
-            ctx.fillStyle = g;
-            ctx.beginPath();
-            ctx.arc(pf.x, pf.y, curR, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-        ctx.restore();
-      }
-
-      // 3. 客机上方轻盈浮现的彩蛋短语
-      if (planeToasts.length) {
-        ctx.save();
-        ctx.font = "600 12px -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif";
-        ctx.textAlign = "center";
-        for (let i = planeToasts.length - 1; i >= 0; i--) {
-          const tb = planeToasts[i];
-          tb.age += dt;
-          if (tb.age >= tb.dur) { planeToasts.splice(i, 1); continue; }
-          const p = tb.age / tb.dur;
-          const alpha = p < 0.18 ? (p / 0.18) : Math.pow(1 - (p - 0.18) / 0.82, 1.3);
-          const ty = tb.y - p * 34;
-          const tw = ctx.measureText(tb.text).width + 20;
-          ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-          ctx.fillStyle = dark ? "rgba(24, 24, 28, 0.86)" : "rgba(255, 254, 250, 0.92)";
-          ctx.strokeStyle = dark ? "rgba(94, 234, 212, 0.45)" : "rgba(15, 118, 110, 0.32)";
-          ctx.lineWidth = 1;
+          const curLen = st.len * (1 - p * 0.55);
+          const dx = Math.cos(st.ang) * curLen;
+          const dy = Math.sin(st.ang) * curLen;
+          ctx.strokeStyle = st.gold
+            ? (dark ? `rgba(232, 194, 132, ${(0.82 * alpha).toFixed(3)})` : `rgba(196, 146, 82, ${(0.76 * alpha).toFixed(3)})`)
+            : (dark ? `rgba(226, 232, 240, ${(0.65 * alpha).toFixed(3)})` : `rgba(15, 118, 110, ${(0.45 * alpha).toFixed(3)})`);
+          ctx.lineWidth = st.w;
           ctx.beginPath();
-          if (ctx.roundRect) ctx.roundRect(tb.x - tw / 2, ty - 13, tw, 24, 12);
-          else ctx.rect(tb.x - tw / 2, ty - 13, tw, 24);
-          ctx.fill();
+          ctx.moveTo(st.x, st.y);
+          ctx.lineTo(st.x + dx, st.y + dy);
           ctx.stroke();
-          ctx.fillStyle = dark ? "#5EEAD4" : "#0F766E";
-          ctx.fillText(tb.text, tb.x, ty + 3);
         }
         ctx.restore();
       }
@@ -1482,11 +1484,14 @@
       plane.x = p0.x + offX;
       plane.y = p0.y + offY;
 
-      // 鼠标悬停靠近客机检测（同步联动罗盘光标放大提示可点）
+      // 鼠标悬停靠近客机检测（同步联动硬件指针与罗盘光环放大提示可点）
       const dCursorPlane = pointer.active ? Math.hypot(pointer.x - plane.x, pointer.y - plane.y) : 9999;
       const overPlane = dCursorPlane <= 54;
       plane.hover += ((overPlane ? 1 : 0) - plane.hover) * (1 - Math.pow(0.84, dtf));
-      window.__lpPlaneHover = overPlane;
+      if (window.__lpPlaneHover !== overPlane) {
+        window.__lpPlaneHover = overPlane;
+        document.documentElement.classList.toggle("lp-over-plane", overPlane);
+      }
 
       const pf = routeAt(plane.s + 14);
       const pb = routeAt(plane.s - 14);
@@ -1868,90 +1873,74 @@
     });
   }
 
-  /* ---------- 7. 自定义「罗盘墨点」光标（仅鼠标设备；触屏 / 文档页保持原生） ---------- */
+  /* ---------- 7. 零延迟硬件定制光标 + 轻盈紧跟罗盘微光环（仅鼠标设备） ---------- */
   (function initCursor() {
     const fine = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     if (!fine) return;
 
     const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    const dot = document.createElement("div");
-    dot.className = "lp-cursor-dot";
-    dot.setAttribute("aria-hidden", "true");
+    document.documentElement.classList.add("lp-cursor-on");
 
     const ring = document.createElement("div");
     ring.className = "lp-cursor-ring";
     ring.setAttribute("aria-hidden", "true");
     ring.innerHTML =
       '<div class="lp-cursor-body">' +
-        '<svg viewBox="0 0 48 48" width="44" height="44" fill="none">' +
-          '<circle class="lp-cur-circle" cx="24" cy="24" r="17"/>' +
-          '<path class="lp-cur-tick" d="M24 3v5M24 40v5M3 24h5M40 24h5"/>' +
+        '<svg viewBox="0 0 32 32" width="28" height="28" fill="none">' +
+          '<circle class="lp-cur-circle" cx="16" cy="16" r="11"/>' +
+          '<path class="lp-cur-tick" d="M16 2v3M16 27v3M2 16h3M27 16h3"/>' +
         "</svg>" +
-        '<div class="lp-cursor-needle"><span></span></div>' +
       "</div>";
 
     document.body.appendChild(ring);
-    document.body.appendChild(dot);
-    document.documentElement.classList.add("lp-cursor-on");
-
-    const body = ring.firstChild;
-    const needle = ring.querySelector(".lp-cursor-needle");
 
     let tx = -200;
     let ty = -200;
     let rx = -200;
     let ry = -200;
-    let heading = -45;     // 罗盘指针朝向（度）
     let shown = false;
     let raf = 0;
+    let lastT = performance.now();
 
     const LINK_SEL = 'a, button, [role="button"], .lp-char, .lp-pill-main, .lp-mode-card, label, input, textarea, select';
 
     function place() {
-      dot.style.transform = `translate3d(${tx}px, ${ty}px, 0) translate(-50%, -50%)`;
-      ring.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
+      ring.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0) translate(-50%, -50%)`;
     }
 
-    function loop() {
-      const dx = tx - rx;
-      const dy = ty - ry;
-      const ease = reduce ? 1 : 0.2;
-      rx += dx * ease;
-      ry += dy * ease;
-
-      // 罗盘指针：随移动方向平滑转向（移动足够快时才更新朝向）
-      if (Math.hypot(dx, dy) > 3.2) {
-        const target = Math.atan2(dy, dx) * 180 / Math.PI;
-        let diff = target - heading;
-        while (diff > 180) diff -= 360;
-        while (diff < -180) diff += 360;
-        heading += diff * 0.16;
-        needle.style.transform = `rotate(${heading.toFixed(1)}deg)`;
-      }
-
+    function loop(now) {
+      const dtf = Math.min(2.5, Math.max(0.25, ((now - lastT) / 1000) * 60));
+      lastT = now;
+      // 极轻盈高响应随动（零滞重粘滞感；指针本体由系统硬件 0ms 绘制）
+      const ease = reduce ? 1 : (1 - Math.pow(0.46, dtf));
+      rx += (tx - rx) * ease;
+      ry += (ty - ry) * ease;
       place();
-      if (Math.hypot(tx - rx, ty - ry) > 0.15) {
+      if (Math.hypot(tx - rx, ty - ry) > 0.25) {
         raf = requestAnimationFrame(loop);
       } else {
+        rx = tx;
+        ry = ty;
+        place();
         raf = 0;
       }
     }
 
     function kick() {
-      if (!raf) raf = requestAnimationFrame(loop);
+      if (!raf) {
+        lastT = performance.now();
+        raf = requestAnimationFrame(loop);
+      }
     }
 
     function show() {
       if (shown) return;
       shown = true;
-      dot.classList.add("is-on");
       ring.classList.add("is-on");
     }
 
     function hide() {
       shown = false;
-      dot.classList.remove("is-on");
       ring.classList.remove("is-on");
     }
 
@@ -1965,11 +1954,9 @@
         show();
         place();
       }
-      dot.style.transform = `translate3d(${tx}px, ${ty}px, 0) translate(-50%, -50%)`;
       const t = ev.target;
       const link = !!(t && t.closest && t.closest(LINK_SEL)) || !!window.__lpPlaneHover;
       ring.classList.toggle("is-link", link);
-      dot.classList.toggle("is-link", link);
       kick();
     }, { passive: true });
 
@@ -1980,21 +1967,18 @@
     window.addEventListener("pointerdown", (ev) => {
       if (ev.pointerType === "touch") return;
       ring.classList.add("is-down");
-      dot.classList.add("is-down");
-      // 点击墨晕涟漪：两圈由内向外晕开
       for (let i = 0; i < 2; i++) {
         const rp = document.createElement("div");
         rp.className = "lp-cursor-ripple";
         rp.style.left = `${ev.clientX}px`;
         rp.style.top = `${ev.clientY}px`;
-        rp.style.animationDelay = `${i * 0.1}s`;
+        rp.style.animationDelay = `${i * 0.09}s`;
         document.body.appendChild(rp);
         rp.addEventListener("animationend", () => rp.remove());
       }
     });
     window.addEventListener("pointerup", () => {
       ring.classList.remove("is-down");
-      dot.classList.remove("is-down");
     });
   })();
 })();

@@ -7,8 +7,16 @@
   <!-- 站酷小薇体（ZCOOL XiaoWei）与思源宋体（Noto Serif SC）均为 SIL OFL 1.1 开源免费商用字体 -->
   <link rel="preconnect" href="https://fonts.loli.net" crossorigin />
   <link rel="stylesheet" href="https://fonts.loli.net/css2?family=ZCOOL+XiaoWei&family=Noto+Serif+SC:wght@400;500;600&display=swap" />
-  <link rel="stylesheet" href="/css/app.css?v=8" />
+  <link rel="stylesheet" href="/css/app.css?v=12" />
   <link rel="stylesheet" href="/css/group-members.css?v=2" />
+  <script>
+    (function () {
+      var sp = new URLSearchParams(location.search);
+      if (sp.get("mode") === "group" || sp.get("code")) {
+        document.documentElement.classList.add("ws-is-group");
+      }
+    })();
+  </script>
 </head>
 <body class="agent-page">
   <!-- 全宽贴边毛玻璃吸顶导航栏（Logo 在左，折叠按钮在 Logo 右侧，永不聚拢） -->
@@ -26,6 +34,11 @@
           <line x1="9" y1="3" x2="9" y2="21"/>
         </svg>
       </button>
+    </div>
+
+    <div class="ws-mode-switch" id="ws-mode-switch" role="tablist" aria-label="出行模式切换">
+      <button type="button" class="ws-mode-btn on" data-ws-mode="solo" role="tab" aria-selected="true">单人出行</button>
+      <button type="button" class="ws-mode-btn" data-ws-mode="group" role="tab" aria-selected="false">多人同游</button>
     </div>
 
     <div class="agent-header-right">
@@ -84,8 +97,14 @@
     <main class="agent-canvas">
       <div class="agent-stage form-col">
         <section class="agent-hero">
-          <h1 class="hero-art-title" id="ws-hero-title" data-i18n="heroTitle">一句话，排好<span class="hero-accent">一趟旅行</span></h1>
-          <p class="hero-sub" id="ws-hero-sub" data-i18n="heroSub">说清想去哪、几天、花多少，剩下的交给它。</p>
+          <h1 class="hero-art-title" id="ws-hero-title">
+            <span class="hero-solo-only" data-i18n="heroTitle">一句话，排好<span class="hero-accent">一趟旅行</span></span>
+            <span class="hero-group-only">把大家的口味<span class="hero-accent">一起排进去</span></span>
+          </h1>
+          <p class="hero-sub" id="ws-hero-sub">
+            <span class="hero-solo-only" data-i18n="heroSub">说清想去哪、几天、花多少，剩下的交给它。</span>
+            <span class="hero-group-only">填入每位成员的口味、运动量、想看与忌口，按可解释折中规则一次排出大家都点头的行程。</span>
+          </p>
         </section>
 
         <!-- 模式 1：单人出行工作区 -->
@@ -646,8 +665,8 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/js/api.js?v=6"></script>
+  <script src="/js/api.js?v=7"></script>
   <script src="/js/index.js?v=7"></script>
-  <script src="/js/workspace-group.js?v=5"></script>
+  <script src="/js/workspace-group.js?v=6"></script>
 </body>
 </html>

@@ -906,7 +906,7 @@ input:focus {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: 1200;
   background: rgba(15, 15, 18, 0.45);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
@@ -3634,7 +3634,7 @@ body.drag-lock { overflow: hidden; }
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   display: none;
-  z-index: 60;
+  z-index: 1100;
 }
 .drawer.open { display: block; }
 .drawer-card {
@@ -3711,7 +3711,7 @@ body.drag-lock { overflow: hidden; }
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.22s ease, transform 0.22s var(--ease-spring);
-  z-index: 95;
+  z-index: 1500;
   max-width: calc(100vw - 32px);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
 }
@@ -3732,7 +3732,7 @@ body.drag-lock { overflow: hidden; }
   display: none;
   align-items: center;
   gap: 12px;
-  z-index: 85;
+  z-index: 1300;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
 }
 .undo.show { display: flex; }
@@ -6557,4 +6557,247 @@ html[data-theme="dark"] .leg-metric-pill input { color: #F4F4F5; }
 html[data-theme="dark"] .leg-save-btn { background: #0F766E; }
 html[data-theme="dark"] .vec-leg-pill-bg {
   fill: rgba(24, 26, 32, 0.94);
+}
+
+/* ==========================================================================
+   零闪烁单人/多人模式切换 + 地图联动卡片高亮 + 规划说明折叠 + 地图视角分段 + 高德跳转
+   ========================================================================== */
+
+/* 1. 零闪烁单人/多人模式切换（在首帧 CSS 生效，杜绝返回多人工作台闪一下单人） */
+.hero-group-only { display: none; }
+html.ws-is-group .hero-solo-only { display: none !important; }
+html.ws-is-group .hero-group-only { display: inline !important; }
+html.ws-is-group #mode-solo-pane { display: none !important; }
+html.ws-is-group #mode-group-pane { display: block !important; }
+
+.ws-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.06);
+  border: 1px solid rgba(24, 24, 27, 0.06);
+}
+@media (min-width: 768px) {
+  .ws-mode-switch {
+    position: absolute;
+    left: calc(50% + 130px);
+    top: 50%;
+    transform: translate(-50%, -50%);
+    transition: left 0.26s var(--ease-spring);
+  }
+  body.sidebar-collapsed .ws-mode-switch {
+    left: calc(50% + 31px);
+  }
+}
+.ws-mode-btn {
+  border: none;
+  background: transparent;
+  color: #52525B;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  white-space: nowrap;
+}
+.ws-mode-btn:hover { color: #18181B; }
+.ws-mode-btn.on {
+  background: #FFFFFF;
+  color: #18181B;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.10);
+}
+html.ws-is-group .ws-mode-btn[data-ws-mode="solo"] {
+  background: transparent;
+  color: #52525B;
+  box-shadow: none;
+}
+html.ws-is-group .ws-mode-btn[data-ws-mode="group"] {
+  background: #FFFFFF;
+  color: #0F766E;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.10);
+}
+html[data-theme="dark"] .ws-mode-switch {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+html[data-theme="dark"] .ws-mode-btn { color: #A1A1AA; }
+html[data-theme="dark"] .ws-mode-btn.on,
+html[data-theme="dark"].ws-is-group .ws-mode-btn[data-ws-mode="group"] {
+  background: #24262E;
+  color: #5EEAD4;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.32);
+}
+html[data-theme="dark"].ws-is-group .ws-mode-btn[data-ws-mode="solo"] {
+  background: transparent;
+  color: #A1A1AA;
+  box-shadow: none;
+}
+@media (max-width: 639px) {
+  .ws-mode-btn { padding: 4px 10px; font-size: 12px; }
+}
+
+/* 2. 点击地图站点 → 对应时间轴卡片高亮呼吸动画 */
+@keyframes itemFocusGlow {
+  0%   { box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.45), 0 10px 26px rgba(15, 118, 110, 0.16); border-color: #0F766E; }
+  35%  { box-shadow: 0 0 0 5px rgba(15, 118, 110, 0.18), 0 12px 28px rgba(15, 118, 110, 0.18); border-color: #0F766E; }
+  100% { box-shadow: 0 0 0 0 rgba(15, 118, 110, 0), 0 4px 14px rgba(15, 23, 42, 0.06); border-color: rgba(15, 118, 110, 0.24); }
+}
+.item.is-map-focus {
+  border-color: #0F766E !important;
+  background: linear-gradient(180deg, rgba(15, 118, 110, 0.06), rgba(255, 255, 255, 0.98)) !important;
+  animation: itemFocusGlow 2.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+html[data-theme="dark"] .item.is-map-focus {
+  border-color: #2DD4BF !important;
+  background: linear-gradient(180deg, rgba(45, 212, 191, 0.12), rgba(28, 30, 36, 0.96)) !important;
+}
+
+/* 3. 可折叠「多人偏好折中」与「AI 规划思路」说明卡 */
+.grp-plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.grp-plan-head-l {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.plan-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.plan-note-title {
+  min-width: 0;
+  line-height: 1.5;
+}
+.note-fold-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 118, 110, 0.22);
+  background: rgba(255, 255, 255, 0.72);
+  color: #0F766E;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.note-fold-btn:hover {
+  background: #FFFFFF;
+  border-color: rgba(15, 118, 110, 0.42);
+}
+.note-fold-btn svg {
+  transform: rotate(180deg);
+  transition: transform 0.2s ease;
+}
+.grp-plan-card.is-collapsed .note-fold-btn svg,
+.plan-note-card.is-collapsed .note-fold-btn svg {
+  transform: rotate(0deg);
+}
+.grp-plan-card.is-collapsed .grp-plan-body,
+.plan-note-card.is-collapsed .plan-note-body {
+  display: none;
+}
+.grp-plan-card.is-collapsed,
+.plan-note-card.is-collapsed {
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+html[data-theme="dark"] .note-fold-btn {
+  background: rgba(45, 212, 191, 0.12);
+  border-color: rgba(45, 212, 191, 0.28);
+  color: #5EEAD4;
+}
+
+/* 4. 地图顶部「当天路线 | 看全程」双态切换 */
+.map-seg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.06);
+}
+.map-seg-btn {
+  border: none;
+  background: transparent;
+  color: #52525B;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+}
+.map-seg-btn:hover { color: #18181B; }
+.map-seg-btn.on {
+  background: #18181B;
+  color: #FFFFFF;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+}
+html[data-theme="dark"] .map-seg-group { background: rgba(255, 255, 255, 0.08); }
+html[data-theme="dark"] .map-seg-btn { color: #A1A1AA; }
+html[data-theme="dark"] .map-seg-btn.on { background: #0F766E; color: #FFFFFF; }
+
+/* 5. 高德地图查看/导航跳转按钮 + 上下键按压弹性反馈 */
+.leg-editor-ops {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.leg-amap-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 118, 110, 0.08);
+  border: 1px solid rgba(15, 118, 110, 0.20);
+  color: #0F766E;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.leg-amap-link:hover {
+  background: rgba(15, 118, 110, 0.15);
+  border-color: rgba(15, 118, 110, 0.36);
+}
+.iep-btn.is-amap {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: #0F766E;
+  border-color: rgba(15, 118, 110, 0.28);
+  background: rgba(15, 118, 110, 0.06);
+}
+.iep-btn.is-amap:hover {
+  background: rgba(15, 118, 110, 0.14);
+}
+.hover-ops button {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.hover-ops button:active:not(:disabled) {
+  transform: scale(0.88);
+}
+html[data-theme="dark"] .leg-amap-link,
+html[data-theme="dark"] .iep-btn.is-amap {
+  color: #5EEAD4;
+  background: rgba(45, 212, 191, 0.12);
+  border-color: rgba(45, 212, 191, 0.28);
 }

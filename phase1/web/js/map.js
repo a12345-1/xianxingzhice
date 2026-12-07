@@ -23,6 +23,14 @@
   let points = [];
   let currentDay = null;
   let info = null;
+  let onSelectCb = null;
+
+  function amapMarkerUrl(p) {
+    if (p && p.lng && p.lat) {
+      return `https://uri.amap.com/marker?position=${encodeURIComponent(p.lng + "," + p.lat)}&name=${encodeURIComponent(p.name || "")}&src=WanderWise&coordinate=gaode&callnative=1`;
+    }
+    return `https://uri.amap.com/search?keyword=${encodeURIComponent((p && p.name) || "")}&src=WanderWise&callnative=1`;
+  }
 
   function pickPoints() {
     if (currentDay == null) return points;
@@ -67,15 +75,24 @@
       });
       marker.on("click", () => {
         if (info) info.close();
+        const grpLine = (p.group_reasons && p.group_reasons.length)
+          ? `<div style="margin-top:4px;color:#0F766E;font-size:12px;font-weight:600">✦ ${escHtml(p.group_reasons.join(" · "))}</div>`
+          : "";
         info = new window.AMap.InfoWindow({
-          content: `<div style="font-size:13px;line-height:1.7">
-            <b>${p.name}</b><br/>
-            <span style="color:#6b7485">${LABEL[p.type] || p.type} · 第 ${p.day} 天${p.time ? " · " + p.time : ""}</span>
-            ${p.memo ? `<br/><span style="color:#6b7485">${p.memo}</span>` : ""}
+          content: `<div style="font-size:13px;line-height:1.65;min-width:170px;padding:2px 2px 0">
+            <b style="color:#18181B">${escHtml(p.name)}</b><br/>
+            <span style="color:#6b7485;font-size:12px">${escHtml(LABEL[p.type] || p.type)} · 第 ${p.day} 天${p.time ? " · " + escHtml(p.time) : ""}</span>
+            ${grpLine}
+            ${p.memo ? `<div style="color:#6b7485;font-size:12px;margin-top:2px">${escHtml(p.memo)}</div>` : ""}
+            <div style="margin-top:8px;padding-top:6px;border-top:1px solid #eceae3;display:flex;gap:10px;align-items:center">
+              <a href="${amapMarkerUrl(p)}" target="_blank" rel="noopener noreferrer"
+                 style="color:#0F766E;font-size:12px;font-weight:600;text-decoration:none">高德地图查看详情 ↗</a>
+            </div>
           </div>`,
           offset: new window.AMap.Pixel(0, -18),
         });
         info.open(map, [p.lng, p.lat]);
+        if (typeof onSelectCb === "function") onSelectCb(p);
       });
       markers.push(marker);
       map.add(marker);
@@ -325,6 +342,7 @@
             </div>
             ${sel.group_reasons && sel.group_reasons.length ? `<p class="vec-info-memo" style="color:#0F766E;font-weight:600">✦ ${escHtml(sel.group_reasons.join(" · "))}</p>` : ""}
             ${sel.memo ? `<p class="vec-info-memo">${escHtml(sel.memo)}</p>` : ""}
+            <div style="margin-top:6px"><a href="${amapMarkerUrl(sel)}" target="_blank" rel="noopener noreferrer" style="color:#0F766E;font-size:12px;font-weight:600;text-decoration:none">高德地图查看详情 ↗</a></div>
           </div>
         ` : "")}
 
@@ -348,24 +366,44 @@
       renderVector();
     };
     vecHost.querySelectorAll("[data-vec-idx]").forEach((el) => {
-      el.onclick = () => {
+      el.onclick = (ev) => {
+        ev.stopPropagation();
+        const nextIdx = Number(el.dataset.vecIdx);
         vecSelectedLeg = -1;
-        vecSelectedIdx = Number(el.dataset.vecIdx);
+        vecSelectedIdx = vecSelectedIdx === nextIdx ? -1 : nextIdx;
         renderVector();
+        if (vecSelectedIdx >= 0 && typeof onSelectCb === "function" && proj[vecSelectedIdx]) {
+          onSelectCb(proj[vecSelectedIdx]);
+        }
       };
     });
     vecHost.querySelectorAll("[data-vec-leg]").forEach((el) => {
-      el.onclick = () => {
+      el.onclick = (ev) => {
+        ev.stopPropagation();
+        const nextLeg = Number(el.dataset.vecLeg);
         vecSelectedIdx = -1;
-        vecSelectedLeg = Number(el.dataset.vecLeg);
+        vecSelectedLeg = vecSelectedLeg === nextLeg ? -1 : nextLeg;
         renderVector();
       };
     });
+    // 点击地图空白区域自动收起详情浮卡并取消站点选中
+    const vecSvg = vecHost.querySelector(".vec-atlas-svg");
+    if (vecSvg) {
+      vecSvg.onclick = (ev) => {
+        if (ev.target.closest("[data-vec-idx]") || ev.target.closest("[data-vec-leg]")) return;
+        if (vecSelectedIdx >= 0 || vecSelectedLeg >= 0) {
+          vecSelectedIdx = -1;
+          vecSelectedLeg = -1;
+          renderVector();
+        }
+      };
+    }
   }
 
   window.XXMap = {
     async init(el, opts) {
       vecHost = null;
+      onSelectCb = (opts && typeof opts.onSelectPoint === "function") ? opts.onSelectPoint : null;
       await ensureSDK(opts.key, opts.security);
       points = opts.points || [];
       segments = opts.segments || [];
@@ -375,11 +413,16 @@
         resizeEnable: true,
         center: points.length ? [points[0].lng, points[0].lat] : [120.15, 30.28],
       });
+      // 点击高德地图空白处自动关闭站点详情气泡
+      map.on("click", () => {
+        if (info) { info.close(); info = null; }
+      });
       draw();
     },
     initVector(el, opts) {
       if (map) { map.destroy(); map = null; markers = []; lines = []; info = null; }
       vecHost = el;
+      onSelectCb = (opts && typeof opts.onSelectPoint === "function") ? opts.onSelectPoint : null;
       vecCity = (opts && opts.city) || "";
       points = (opts && opts.points) || [];
       currentDay = opts && opts.day != null ? opts.day : (points.length ? points[0].day : null);
