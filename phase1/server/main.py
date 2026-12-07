@@ -612,7 +612,8 @@ def health():
     from .agents import qweather
 
     return {"ok": True, "mock": use_mock(), "poi": len(db.poi_list()), "trips": trips,
-            "version": "v1-single", "cities": db.cities(),
+            "version": "v1-single",
+        "commit": (__import__("os").environ.get("RENDER_GIT_COMMIT") or "")[:7], "cities": db.cities(),
             "model": llm.model_name() if (not use_mock() and llm.available()) else None,
             # 只报“有没有读到”，不暴露具体值，方便排查环境变量
             "keys": {
