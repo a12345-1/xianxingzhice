@@ -43,6 +43,9 @@ CREATE TABLE IF NOT EXISTS group_members (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   group_id INTEGER, name TEXT, device TEXT, prefs TEXT, joined_at TEXT
 );
+CREATE TABLE IF NOT EXISTS profile (
+  device TEXT PRIMARY KEY, data TEXT, updated_at TEXT
+);
 CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY, value TEXT
 );
@@ -462,3 +465,31 @@ def group_set_status(code, status, trip_code=None):
     with conn() as c:
         c.execute("UPDATE travel_groups SET status=?, trip_code=? WHERE code=? COLLATE NOCASE",
                   (status, trip_code, (code or "").strip()))
+
+# ---------------------------------------------------------------- 偏好记忆
+def profile_get(device):
+    import json as _json
+    with conn() as c:
+        row = c.execute("SELECT * FROM profile WHERE device=?", (device or "",)).fetchone()
+    if not row:
+        return None
+    try:
+        return {"profile": _json.loads(row["data"] or "{}"), "updated_at": row["updated_at"]}
+    except Exception:
+        return None
+
+
+def profile_save(device, profile):
+    import json as _json
+    from datetime import datetime as _dt
+    with conn() as c:
+        c.execute("INSERT INTO profile(device,data,updated_at) VALUES(?,?,?) "
+                  "ON CONFLICT(device) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at",
+                  (device or "", _json.dumps(profile or {}, ensure_ascii=False),
+                   _dt.now().isoformat(timespec="seconds")))
+
+
+def trip_saved_recent(limit=5):
+    with conn() as c:
+        return c.execute("SELECT id FROM trips WHERE status='saved' ORDER BY id DESC LIMIT ?",
+                         (int(limit),)).fetchall()

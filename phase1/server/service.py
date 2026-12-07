@@ -326,7 +326,7 @@ def create_trip(need, raw_text="", budget_limit=None):
 # ---------------------------------------------------------------- 生成
 def generate(raw_text, day_count, budget_limit, city=None, force=False,
              days_from_ui=False, start_date=None, people=None, origin=None,
-             group_meta=None):
+             group_meta=None, profile_meta=None):
     """跑完整条链，返回（规格化响应, 各智能体耗时）。"""
     timings = []
 
@@ -351,6 +351,30 @@ def generate(raw_text, day_count, budget_limit, city=None, force=False,
         need["people"] = int(people)
     if origin:
         need["origin"] = origin
+    if profile_meta and profile_meta.get("enabled", True):
+        # 个人偏好：口味 / 节奏 / 体力 / 想看 / 忌口
+        if profile_meta.get("pace") in ("slow", "normal", "fast"):
+            need["pace"] = profile_meta["pace"]
+        if profile_meta.get("mobility") == "less_walk":
+            need["mobility"] = "less_walk"
+            need["pace"] = "slow"
+        if profile_meta.get("spot_types"):
+            merged = list(profile_meta["spot_types"])
+            for x in need.get("interests") or []:
+                if x not in merged:
+                    merged.append(x)
+            need["interests"] = merged[:3]
+        if profile_meta.get("tastes"):
+            need["tastes"] = list(profile_meta["tastes"])[:2]
+        if profile_meta.get("avoid_foods"):
+            avoid = list(need.get("avoid") or [])
+            for a in profile_meta["avoid_foods"]:
+                if a and a not in avoid:
+                    avoid.append(a)
+            need["avoid"] = avoid
+            need["avoid_foods"] = list(profile_meta["avoid_foods"])
+        need["profile"] = profile_meta
+
     if group_meta:
         merged = group_meta.get("merged") or {}
         if merged.get("pace") in ("slow", "normal", "fast"):

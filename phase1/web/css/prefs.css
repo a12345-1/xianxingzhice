@@ -1,0 +1,32 @@
+/* 我的偏好（偏好记忆）面板 */
+.pref-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
+.pref-chips .chip { cursor: pointer; }
+.pref-chips .chip.on {
+  background: #0F766E; color: #fff; border-color: #0F766E;
+  box-shadow: 0 2px 8px rgba(15, 118, 110, .22);
+}
+.pref-input {
+  width: 100%; padding: 9px 12px; border: 1px solid #E7E5E0; border-radius: 10px;
+  font-size: 13px; background: #fff; margin: 8px 0 4px;
+}
+.pref-input:focus { outline: none; border-color: #0F766E; }
+.pref-note { font-size: 12px; color: #71717A; margin: 10px 0 0; min-height: 16px; }
+.pref-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+
+/* 开关（复用通用样式时也不冲突） */
+.switch { position: relative; display: inline-flex; align-items: center; }
+.switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.switch span {
+  width: 42px; height: 24px; border-radius: 999px; background: #D5D2CB;
+  position: relative; transition: background .18s;
+}
+.switch span::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+  border-radius: 50%; background: #fff; transition: transform .18s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+}
+.switch input:checked + span { background: #0F766E; }
+.switch input:checked + span::after { transform: translateX(18px); }
+
+html[data-theme="dark"] .pref-input { background: #1C1C1F; border-color: #333; color: #EDEDED; }
+html[data-theme="dark"] .pref-chips .chip.on { background: #14B8A6; border-color: #14B8A6; }

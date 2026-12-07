@@ -90,6 +90,7 @@ class GenerateIn(BaseModel):
     start_date: str | None = None        # 出发日期 YYYY-MM-DD，空则取下个周六
     people: int | None = None            # 人数，手动填的优先于文本解析
     origin: str | None = None            # 出发城市，有值就生成跨城交通段
+    profile: dict | None = None          # 个人偏好（口味/节奏/体力/想看/忌口）
 
 
 class PatchIn(BaseModel):
@@ -145,7 +146,8 @@ def generate(body: GenerateIn):
                                          days_from_ui=bool(body.days_from_ui),
                                          start_date=(body.start_date or None),
                                          people=(body.people or None),
-                                         origin=(body.origin or None))
+                                         origin=(body.origin or None),
+                                         profile_meta=(body.profile or None))
     except service.BudgetTooLow as e:
         per_day = max(1, round(e.need_min / max(e.days, 1)))
         fit_days = max(1, min(e.days - 1, e.budget // per_day)) if e.days > 1 else 0
@@ -619,3 +621,47 @@ def health():
                 "qweather": qweather.available(),
                 "amap_js": bool(AMAP_JS_KEY),
             }}
+
+# ---------------------------------------------------------------- 偏好记忆
+class ProfileIn(BaseModel):
+    device: str = ""
+    profile: dict | None = None
+
+
+@app.get("/api/profile")
+def get_profile(device: str = ""):
+    row = db.profile_get(device)
+    return {"ok": True, "device": device,
+            "profile": (row or {}).get("profile") or None,
+            "updated_at": (row or {}).get("updated_at")}
+
+
+@app.put("/api/profile")
+def put_profile(body: ProfileIn):
+    if not body.device:
+        raise HTTPException(400, detail={"code": "INVALID_INPUT",
+                                         "message": "缺少设备编号，刷新页面再试",
+                                         "retryable": False})
+    db.profile_save(body.device, body.profile or {})
+    return {"ok": True, "device": body.device}
+
+
+@app.get("/api/profile/inferred")
+def inferred_profile(device: str = ""):
+    """从已保存行程里推断偏好（只作为参考，不覆盖你说的）。"""
+    rows = db.trip_saved_recent(5)
+    tastes, spot_types, names = {}, {}, []
+    for r in rows:
+        items = db.items_get(r["id"])
+        names.append(r["id"])
+        for it in items:
+            if it["type"] == "food":
+                tastes[it["name"]] = 1
+            elif it["type"] in ("spot", "attraction"):
+                for tag in (it.get("tags") or "").split(";"):
+                    if tag:
+                        spot_types[tag] = spot_types.get(tag, 0) + 1
+    top_types = [t for t, _ in sorted(spot_types.items(), key=lambda kv: -kv[1])][:3]
+    return {"ok": True, "sample_size": len(rows),
+            "spot_types": top_types,
+            "food_count": len(tastes)}

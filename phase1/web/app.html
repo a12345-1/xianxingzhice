@@ -332,6 +332,11 @@
             <span data-i18n="tabAppearance">外观</span>
           </button>
 
+          <button type="button" class="settings-nav-item" role="tab" aria-selected="false" data-stab="prefs">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
+            <span>我的偏好</span>
+          </button>
+
           <button type="button" class="settings-nav-item" role="tab" aria-selected="false" data-stab="docs">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
             <span data-i18n="docsTitle">使用文档</span>
@@ -395,6 +400,64 @@
               </div>
               <a class="btn-outline-sm" href="/" style="text-decoration:none;display:inline-flex;align-items:center">返回首页 ↗</a>
             </div>
+          </div>
+        </div>
+
+        <!-- 面板：我的偏好（偏好记忆） -->
+        <div class="settings-pane" data-spane="prefs">
+          <div class="spane-head">
+            <h3>我的偏好</h3>
+            <p>记住口味、节奏、体力和忌口，下次不用再说。关掉就不读也不写。</p>
+          </div>
+
+          <div class="spane-row">
+            <label class="spane-label">记住我的偏好</label>
+            <label class="switch"><input type="checkbox" id="pref-enabled" checked /><span></span></label>
+          </div>
+
+          <div class="spane-group-label">口味</div>
+          <div class="pref-chips" data-pref="tastes">
+            <button class="chip" data-val="辣">辣</button>
+            <button class="chip" data-val="清淡">清淡</button>
+            <button class="chip" data-val="甜">甜</button>
+            <button class="chip" data-val="海鲜">海鲜</button>
+            <button class="chip" data-val="素食">素食</button>
+          </div>
+
+          <div class="spane-group-label">节奏</div>
+          <div class="pref-chips" data-pref="pace">
+            <button class="chip" data-val="relaxed">慢</button>
+            <button class="chip" data-val="balanced">正常</button>
+            <button class="chip" data-val="packed">紧凑</button>
+          </div>
+
+          <div class="spane-group-label">体力</div>
+          <div class="pref-chips" data-pref="mobility">
+            <button class="chip" data-val="normal">能走</button>
+            <button class="chip" data-val="less_walk">少走路</button>
+            <button class="chip" data-val="with_elder">带长辈</button>
+            <button class="chip" data-val="with_kid">带小孩</button>
+          </div>
+
+          <div class="spane-group-label">想看</div>
+          <div class="pref-chips" data-pref="spot_types">
+            <button class="chip" data-val="自然">自然</button>
+            <button class="chip" data-val="夜景">夜景</button>
+            <button class="chip" data-val="人文">人文</button>
+            <button class="chip" data-val="美食">美食</button>
+            <button class="chip" data-val="拍照">拍照</button>
+            <button class="chip" data-val="购物">购物</button>
+            <button class="chip" data-val="亲子">亲子</button>
+          </div>
+
+          <div class="spane-group-label">忌口</div>
+          <input class="pref-input" id="pref-avoid" placeholder="用逗号隔开，比如 香菜，内脏" />
+
+          <p class="pref-note" id="pref-note"></p>
+
+          <div class="pref-actions">
+            <button class="btn ghost" id="pref-clear">清空偏好</button>
+            <button class="btn" id="pref-save">保存偏好</button>
           </div>
         </div>
 

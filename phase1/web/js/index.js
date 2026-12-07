@@ -788,9 +788,10 @@ async function submit(force, dayOverride, answers) {
   $("err").textContent = "";
   $("ask").innerHTML = "";
   try {
+    const prof = prefCollect();
     const trip = await API.generate(text, days, budget, city || state.city, force,
                                     state.daysTouched || !!answers, state.startDate, people,
-                                    state.origin);
+                                    state.origin, prof.enabled && prof.has_any ? prof : null);
     localStorage.setItem("last_trip", trip.trip_id);
     recordTripMode(trip.trip_id, "solo");
     savePref();
@@ -1378,4 +1379,153 @@ document.addEventListener("DOMContentLoaded", () => {
     };
   });
   loadRecent();
+  prefInit();
+
+
+/* ---------------- 偏好记忆（本地缓存 + 后端长期存储） ---------------- */
+const PREF_DEVICE = (() => {
+  let d = localStorage.getItem("xxzc_device");
+  if (!d) {
+    d = "dev_" + Math.random().toString(36).slice(2, 10);
+    localStorage.setItem("xxzc_device", d);
+  }
+  return d;
+})();
+const PREF_KEY = "xxzc_profile_v1";
+
+function prefRead() {
+  try {
+    return JSON.parse(localStorage.getItem(PREF_KEY) || "null");
+  } catch (e) { return null; }
+}
+
+function prefWrite(p) {
+  localStorage.setItem(PREF_KEY, JSON.stringify(p || {}));
+}
+
+/* 把偏好写进设置面板 */
+function prefRender(p) {
+  const prof = p || {};
+  const en = $("pref-enabled");
+  if (en) en.checked = prof.enabled !== false;
+  document.querySelectorAll(".pref-chips").forEach((box) => {
+    const kind = box.dataset.pref;
+    const val = prof[kind];
+    box.querySelectorAll("[data-val]").forEach((b) => {
+      const on = kind === "tastes" || kind === "spot_types"
+        ? (val || []).includes(b.dataset.val)
+        : val === b.dataset.val;
+      b.classList.toggle("on", !!on);
+    });
+  });
+  const avoid = $("pref-avoid");
+  if (avoid) avoid.value = (prof.avoid_foods || []).join("，");
+  const note = $("pref-note");
+  if (note) {
+    const n = prof.sample_size;
+    const src = prof.source || {};
+    const explicit = Object.entries(src).filter(([, v]) => v === "explicit").map(([k]) => k);
+    note.textContent = [
+      n ? `参考了你最近 ${n} 次行程` : "",
+      explicit.length ? `已确认 ${explicit.length} 项` : "",
+      prof.updated_at ? `上次保存 ${String(prof.updated_at).slice(0, 16).replace("T", " ")}` : "",
+    ].filter(Boolean).join(" · ");
+  }
+}
+
+/* 从面板读偏好 */
+function prefCollect() {
+  const out = { enabled: $("pref-enabled") ? $("pref-enabled").checked : true };
+  let any = false;
+  const source = {};
+  document.querySelectorAll(".pref-chips").forEach((box) => {
+    const kind = box.dataset.pref;
+    const on = [...box.querySelectorAll("[data-val].on")].map((b) => b.dataset.val);
+    if (kind === "tastes" || kind === "spot_types") {
+      out[kind] = on;
+      if (on.length) { any = true; source[kind] = "explicit"; }
+    } else {
+      out[kind] = on[0] || (kind === "pace" ? "balanced" : "normal");
+      if (on.length) { any = true; source[kind] = "explicit"; }
+    }
+  });
+  const avoidEl = $("pref-avoid");
+  if (avoidEl && avoidEl.value.trim()) {
+    out.avoid_foods = avoidEl.value.split(/[，,、\s]+/).map((x) => x.trim()).filter(Boolean);
+    any = true;
+    source.avoid_foods = "explicit";
+  }
+  out.source = source;
+  out.has_any = any;
+  return out;
+}
+
+async function prefLoad() {
+  const local = prefRead();
+  if (local) prefRender(local);
+  try {
+    const r = await API.getProfile(PREF_DEVICE);
+    if (r && r.profile) {
+      const merged = { ...r.profile, updated_at: r.updated_at };
+      prefWrite(merged);
+      prefRender(merged);
+    }
+  } catch (e) { /* 后端不可用就用本地缓存 */ }
+}
+
+async function prefSave() {
+  const prof = prefCollect();
+  prefWrite(prof);
+  try {
+    await API.saveProfile(PREF_DEVICE, prof);
+    toast?.("偏好已保存");
+  } catch (e) {
+    toast?.("已保存在本机，服务器同步失败");
+  }
+  prefRender(prof);
+}
+
+function prefInit() {
+  const save = $("pref-save");
+  if (save) save.onclick = prefSave;
+
+  const clear = $("pref-clear");
+  if (clear) clear.onclick = async () => {
+    const empty = { enabled: true, tastes: [], spot_types: [], pace: "balanced",
+                    mobility: "normal", avoid_foods: [], source: {} };
+    prefWrite(empty);
+    prefRender(empty);
+    try { await API.saveProfile(PREF_DEVICE, empty); } catch (e) { /* ignore */ }
+    toast?.("已清空偏好");
+  };
+
+  document.querySelectorAll(".pref-chips").forEach((box) => {
+    const kind = box.dataset.pref;
+    box.querySelectorAll("[data-val]").forEach((b) => {
+      b.onclick = () => {
+        if (kind === "tastes" || kind === "spot_types") {
+          b.classList.toggle("on");
+        } else {
+          box.querySelectorAll("[data-val]").forEach((x) => x.classList.remove("on"));
+          b.classList.add("on");
+        }
+      };
+    });
+  });
+
+  prefLoad();
+
+  // 直接打开偏好页：/app.html#prefs（方便演示与截图）
+  if (location.hash === '#prefs') {
+    setTimeout(() => {
+      const open = document.getElementById('menu-open-settings') || document.getElementById('btn-settings');
+      if (open) open.click();
+      setTimeout(() => {
+        const tab = document.querySelector('[data-stab="prefs"]');
+        if (tab) tab.click();
+      }, 220);
+    }, 320);
+  }
+}
+
 });

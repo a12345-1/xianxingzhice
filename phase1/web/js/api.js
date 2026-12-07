@@ -29,6 +29,10 @@ async function request(url, options = {}) {
 
 const API = {
   health: () => request("/api/health"),
+  getProfile: (device) => request(`/api/profile?device=${encodeURIComponent(device || "")}`),
+  saveProfile: (device, profile) => request("/api/profile",
+    { method: "PUT", body: JSON.stringify({ device, profile }) }),
+  inferredProfile: (device) => request(`/api/profile/inferred?device=${encodeURIComponent(device || "")}`),
   tripMap: (tripId) => request(`/api/trips/${tripId}/map`),
   mapConfig: () => request("/api/map/config"),
   buildGroup: (body) => request("/api/groups/build", { method: "POST", body: JSON.stringify(body) }),
@@ -41,10 +45,10 @@ const API = {
     { method: "POST", body: JSON.stringify({ device }) }),
   tripRoute: (tripId, day) =>
     request(`/api/trips/${tripId}/route${day ? "?day=" + day : ""}`),
-  generate: (raw_text, day_count, budget_limit, city, force, daysFromUi, startDate, people, origin) =>
+  generate: (raw_text, day_count, budget_limit, city, force, daysFromUi, startDate, people, origin, profile) =>
     request("/api/trips/generate", {
       method: "POST",
-      body: JSON.stringify({
+      body: JSON.stringify({ profile,
         raw_text, day_count, budget_limit,
         city: city || null, force: !!force, days_from_ui: !!daysFromUi,
         start_date: startDate || null, people: people || null, origin: origin || null,
