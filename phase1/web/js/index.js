@@ -1402,6 +1402,17 @@ const PREF_DEVICE = (() => {
 })();
 const PREF_KEY = "xxzc_profile_v1";
 
+/* 默认偏好：大多数人适用的「普通档」，首次打开就预置，可随意修改 */
+const DEFAULT_PROFILE = {
+  enabled: true,
+  tastes: ["清淡"],
+  pace: "balanced",
+  mobility: "normal",
+  spot_types: ["自然", "人文"],
+  avoid_foods: [],
+  source: { tastes: "default", pace: "default", mobility: "default", spot_types: "default" },
+};
+
 function prefRead() {
   try {
     return JSON.parse(localStorage.getItem(PREF_KEY) || "null");
@@ -1471,13 +1482,18 @@ function prefCollect() {
 
 async function prefLoad() {
   const local = prefRead();
-  if (local) prefRender(local);
+  prefRender(local || DEFAULT_PROFILE);
   try {
     const r = await API.getProfile(PREF_DEVICE);
     if (r && r.profile) {
       const merged = { ...r.profile, updated_at: r.updated_at };
       prefWrite(merged);
       prefRender(merged);
+    } else if (!local) {
+      // 后端也没有 → 保持默认值（不自动写库，等用户点保存）
+      prefRender(DEFAULT_PROFILE);
+      const note = $("pref-note");
+      if (note) note.textContent = "当前是默认偏好（普通口味 · 正常节奏 · 能走），可以直接改，改完点保存";
     }
   } catch (e) { /* 后端不可用就用本地缓存 */ }
 }
@@ -1500,12 +1516,11 @@ function prefInit() {
 
   const clear = $("pref-clear");
   if (clear) clear.onclick = async () => {
-    const empty = { enabled: true, tastes: [], spot_types: [], pace: "balanced",
-                    mobility: "normal", avoid_foods: [], source: {} };
+    const empty = { ...DEFAULT_PROFILE };
     prefWrite(empty);
     prefRender(empty);
     try { await API.saveProfile(PREF_DEVICE, empty); } catch (e) { /* ignore */ }
-    toast?.("已清空偏好");
+    toast?.("已恢复默认偏好");
   };
 
   document.querySelectorAll(".pref-chips").forEach((box) => {
