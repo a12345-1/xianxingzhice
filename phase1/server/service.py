@@ -332,6 +332,7 @@ def generate(raw_text, day_count, budget_limit, city=None, force=False,
 
     t = time.perf_counter()
     need = parse_agent.parse_need(raw_text)
+    need["_raw"] = raw_text or ""
     # 天数：用户没动过步进器时，以文本里写明的天数为准（「5天4晚」不该被界面默认值吃掉）
     if days_from_ui:
         need["days"] = int(day_count)
@@ -352,20 +353,31 @@ def generate(raw_text, day_count, budget_limit, city=None, force=False,
     if origin:
         need["origin"] = origin
     if profile_meta and profile_meta.get("enabled", True):
-        # 个人偏好：口味 / 节奏 / 体力 / 想看 / 忌口
-        if profile_meta.get("pace") in ("slow", "normal", "fast"):
+        # R-PREF-04：本次输入优先，记忆只补空缺
+        cur_interests = list(need.get("interests") or [])
+        mem_types = list(profile_meta.get("spot_types") or [])
+        merged_interests = cur_interests + [x for x in mem_types if x not in cur_interests]
+        need["interests"] = merged_interests[:3]
+        if cur_interests and mem_types:
+            dropped = [x for x in mem_types if x not in merged_interests[:3]]
+            if dropped:
+                need["pref_notice"] = "这次按你说的来（%s）" % "、".join(cur_interests)
+
+        cur_tastes = list(need.get("tastes") or [])
+        mem_tastes = list(profile_meta.get("tastes") or [])
+        merged_tastes = cur_tastes + [x for x in mem_tastes if x not in cur_tastes]
+        if merged_tastes:
+            need["tastes"] = merged_tastes[:2]
+
+        # 节奏 / 体力：文本里明确说了就不让记忆覆盖
+        said_pace = any(w in (need.get("_raw") or "") for w in ("慢", "轻松", "紧凑", "赶", "休闲"))
+        if profile_meta.get("pace") in ("slow", "normal", "fast") and not said_pace:
             need["pace"] = profile_meta["pace"]
-        if profile_meta.get("mobility") == "less_walk":
+        if profile_meta.get("mobility") == "less_walk" and not said_pace:
             need["mobility"] = "less_walk"
             need["pace"] = "slow"
-        if profile_meta.get("spot_types"):
-            merged = list(profile_meta["spot_types"])
-            for x in need.get("interests") or []:
-                if x not in merged:
-                    merged.append(x)
-            need["interests"] = merged[:3]
-        if profile_meta.get("tastes"):
-            need["tastes"] = list(profile_meta["tastes"])[:2]
+
+        # 忌口只做并集，不覆盖
         if profile_meta.get("avoid_foods"):
             avoid = list(need.get("avoid") or [])
             for a in profile_meta["avoid_foods"]:
@@ -417,6 +429,8 @@ def generate(raw_text, day_count, budget_limit, city=None, force=False,
 
     t = time.perf_counter()
     _ = data["tips"]
+    if need.get("pref_notice"):
+        data["meta"]["pref_notice"] = need["pref_notice"]
     data["meta"]["model"] = "deepseek-chat" if need.get("source") == "llm" else "local-rules"
     data["meta"]["parse_source"] = need.get("source", "local")
     timings.append({"name": "贴士生成", "status": "ok", "ms": _now_ms(t)})
