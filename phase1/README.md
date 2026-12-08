@@ -78,6 +78,62 @@ python -m venv ..\.venv
 | `QWEATHER_KEY` / `QWEATHER_HOST` | 否 | 和风天气，没有就用模板天气 |
 | `MOCK_MODE` | 否 | `auto`（默认）/ `1` 强制本地 |
 
+### 4.1 用到了哪些第三方 API
+
+| 服务 | 具体接口 | 用途 | 触发位置 |
+|---|---|---|---|
+| **DeepSeek** | `POST https://api.deepseek.com/v1/chat/completions` | 需求解析、地点提议、贴士文案、一句话改写指令 | `server/llm.py`（`agents/parse.py`、`propose.py`、`tips.py`、`command.py` 调用） |
+| **高德 · Web 服务** | `GET /v3/place/text` | 地点搜索（补数据、替换弹窗的候选搜索） | `server/amap.py` |
+| | `GET /v3/staticmap` | 静态地图（JS 地图不可用时的降级图、手册底图） | `server/amap.py`、`server/spec.py` |
+| | `GET /v3/direction/walking`、`/v3/direction/driving` | 真实路线折线（步行 / 驾车） | `server/amap.py` `direction()` |
+| | `GET /v3/direction/transit/integrated`、`/v4/direction/bicycling` | 公交地铁 / 骑行路线 | `server/amap.py` |
+| **高德 · JS API** | `https://webapi.amap.com/maps?v=2.0&key=…` | 页面里可缩放拖动的交互地图 | `web/js/map.js`（key 由后端下发，不在前端硬编码） |
+| **和风天气** | `GET <host>/v7/weather/7d` | 行程当天的真实天气 | `server/agents/qweather.py` |
+| | `GET <host>/geo/v2/city/lookup`（老账号 `geoapi.qweather.com/v2/city/lookup`） | 城市名 → 城市 ID | 同上 |
+
+> 高德「Web 服务」Key 和「Web 端(JS API)」Key 是**两类不同的 Key**，不能混用：
+> 前者给后端调接口，后者给浏览器加载地图，且必须配安全密钥与域名白名单。
+
+### 4.2 Key 写在哪
+
+**本地开发**：复制模板，填 `phase1/.env`
+
+```powershell
+cd cxcy\phase1
+copy .env.example .env      # 然后编辑 .env
+```
+
+`.env` 内容（只填有的，没有就留空）：
+
+```ini
+LLM_BASE_URL=https://api.deepseek.com/v1
+LLM_API_KEY=sk-你的DeepSeekKey
+LLM_MODEL=deepseek-chat
+MOCK_MODE=auto
+
+AMAP_KEY=你的高德Web服务Key
+AMAP_JS_KEY=你的高德JSAPI_Key
+AMAP_JS_SECRET=你的高德安全密钥
+
+QWEATHER_KEY=你的和风Key
+QWEATHER_HOST=你的专属host.re.qweatherapi.com
+```
+
+代码在哪读这些值：**`server/config.py`**（`load_dotenv(ROOT/".env")` + `os.getenv`）。只有这一个入口，改 Key 不用动别处。
+
+**线上（Render）**：在服务的 **Environment** 里加同名变量，`render.yaml` 已用 `sync: false` 声明这些变量，值不会进仓库。
+
+### 4.3 没有 Key 会怎样（都能跑）
+
+| 缺哪个 | 降级表现 |
+|---|---|
+| `LLM_API_KEY` | 走本地规则排程（`MOCK_MODE=auto`），行程仍能生成，文案略简单 |
+| `AMAP_KEY` | 用内置 370 条地点库；地图与真实路线不可用（`/api/map` 返回 `NO_AMAP_KEY`） |
+| `AMAP_JS_KEY` | 退回静态地图图片，地图不可拖动缩放 |
+| `QWEATHER_KEY` | 用模板天气，接口里 `source=template` |
+
+> 密钥安全：`.env` 在 `.gitignore` 里，从未提交；第 05 项提交包里也已排除 `.env` 与数据库文件。
+
 看当前装了哪些能力：
 
 ```
