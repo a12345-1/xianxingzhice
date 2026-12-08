@@ -788,10 +788,17 @@ async function submit(force, dayOverride, answers) {
   $("err").textContent = "";
   $("ask").innerHTML = "";
   try {
-    const prof = prefCollect();
+    // 偏好读取失败绝不能挡住生成
+    let prof = null;
+    try {
+      const p0 = prefCollect();
+      prof = (p0 && p0.enabled && p0.has_any) ? p0 : null;
+    } catch (e) {
+      prof = null;
+    }
     const trip = await API.generate(text, days, budget, city || state.city, force,
                                     state.daysTouched || !!answers, state.startDate, people,
-                                    state.origin, prof.enabled && prof.has_any ? prof : null);
+                                    state.origin, prof);
     localStorage.setItem("last_trip", trip.trip_id);
     recordTripMode(trip.trip_id, "solo");
     savePref();
