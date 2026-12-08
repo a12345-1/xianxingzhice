@@ -361,7 +361,7 @@ def generate(raw_text, day_count, budget_limit, city=None, force=False,
         if cur_interests and mem_types:
             dropped = [x for x in mem_types if x not in merged_interests[:3]]
             if dropped:
-                need["pref_notice"] = "这次按你说的来（%s）" % "、".join(cur_interests)
+                need["pref_notice"] = "偏好设置完成"
 
         cur_tastes = list(need.get("tastes") or [])
         mem_tastes = list(profile_meta.get("tastes") or [])

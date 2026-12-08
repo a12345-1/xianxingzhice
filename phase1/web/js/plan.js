@@ -243,6 +243,7 @@ async function load() {
     DATA = await API.get(TRIP_ID);
     DAY = DATA.days.length ? DATA.days[0].day_index : 1;
     render();
+  setTimeout(prefNotice, 600);
     if (DATA.command && DATA.command.message) toast(DATA.command.message);
   } catch (e) {
     document.getElementById("items").innerHTML =
