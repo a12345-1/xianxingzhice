@@ -175,6 +175,14 @@ def generate(body: GenerateIn):
             "hint": "目前收录：" + "、".join(e.cities),
             "supported": e.cities,
         })
+        raise HTTPException(500, detail={
+            "code": "SERVER_ERROR",
+            "message": "生成的时候出了点问题，再试一次",
+            "hint": "%s: %s" % (type(e).__name__, str(e)[:180]),
+            "retryable": True,
+        })
+
+    data["meta"]["elapsed_ms"] = int((time.perf_counter() - t0) * 1000)
     data["meta"]["elapsed_ms"] = int((time.perf_counter() - t0) * 1000)
     data["meta"]["agents"] = timings
     return data

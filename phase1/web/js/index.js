@@ -806,7 +806,9 @@ async function submit(force, dayOverride, answers) {
     } else if (d.code === "NO_DATA") {
       showCityAsk(d.supported || [], d.message);
     } else {
-      $("err").textContent = "没生成出来，再试一次";
+      $("err").textContent = (e.message && e.message !== "连不上服务器")
+        ? e.message + "（再点一次试试）"
+        : "没生成出来，再试一次";
     }
   } finally {
     btn.disabled = false;

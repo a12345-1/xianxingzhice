@@ -56,7 +56,12 @@ CREATE TABLE IF NOT EXISTS meta (
 def conn():
     """用完即关，避免长时间运行后句柄泄漏。"""
     ensure_dirs()
-    c = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=5)
+    c = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=20)
+    try:
+        c.execute("PRAGMA journal_mode=WAL")
+        c.execute("PRAGMA synchronous=NORMAL")
+    except sqlite3.DatabaseError:
+        pass
     c.row_factory = sqlite3.Row
     try:
         yield c
