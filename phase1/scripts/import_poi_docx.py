@@ -21,7 +21,15 @@ COLS = ["name", "city", "type", "area", "lat", "lng", "open_hours", "price",
 FOOD_WORDS = ("美食", "小吃", "餐厅", "火锅", "面馆", "夜市", "烧烤", "茶")
 
 
+TIME_RE = re.compile(r"^\s*\d{1,2}:\d{2}\s*[-—~至]\s*(\d{1,2}:\d{2}|次日\s*\d{1,2}:\d{2})")
+
+
+def _is_time(v):
+    return bool(TIME_RE.match((v or "").strip()))
+
+
 def parse_line(line):
+    """按列内容判断是景点行还是餐饮行，避免把营业时间当价格。"""
     parts = [x.strip() for x in line.split(",")]
     if len(parts) < 7:
         return None
@@ -33,19 +41,45 @@ def parse_line(line):
         lat = float(parts[3])
     except ValueError:
         return None
-    price = re.sub(r"[^\d.]", "", parts[4] or "0") or "0"
-    hours = parts[5] or ""
-    tags = parts[6].replace("|", ";")
-    try:
-        rating = float(parts[7]) if len(parts) > 7 else 4.5
-    except ValueError:
-        rating = 4.5
-    kind = "food" if any(w in name or w in tags for w in FOOD_WORDS) else "attraction"
+
+    f4, f5, f6 = parts[4], parts[5], parts[6]
+    f7 = parts[7] if len(parts) > 7 else ""
+
+    # 第 5 列是时间 → 餐饮行：营业时间, 菜系, 人均, 单人原因
+    if _is_time(f4):
+        price = re.sub(r"[^\d.]", "", f6 or "0") or "0"
+        row = {
+            "type": "food",
+            "open_hours": f4,
+            "tags": (f5 or "").replace("|", ";").replace("/", ";"),
+            "price": float(price),
+            "stay_min": 60,
+            "rating": 4.5,          # 餐饮行没有评分，用默认
+            "note": f7[:40],
+        }
+    else:
+        # 景点行：门票价, 开放时间, 类型标签, 适宜度
+        price = re.sub(r"[^\d.]", "", f4 or "0") or "0"
+        try:
+            rating = float(f7) if f7 else 4.5
+        except ValueError:
+            rating = 4.5
+        row = {
+            "type": "attraction",
+            "open_hours": f5,
+            "tags": (f6 or "").replace("|", ";"),
+            "price": float(price),
+            "stay_min": 90,
+            "rating": rating,
+            "note": "",
+        }
+
     return {
-        "name": name, "city": city, "type": kind, "area": "",
-        "lat": lat, "lng": lng, "open_hours": hours, "price": float(price),
-        "tags": tags, "stay_min": 60 if kind == "food" else 90,
-        "note": "", "rating": rating, "address": "", "need_booking": 0,
+        "name": name, "city": city, "type": row["type"], "area": "",
+        "lat": lat, "lng": lng, "open_hours": row["open_hours"],
+        "price": row["price"], "tags": row["tags"], "stay_min": row["stay_min"],
+        "note": row["note"], "rating": row["rating"],
+        "address": "", "need_booking": 0,
     }
 
 
