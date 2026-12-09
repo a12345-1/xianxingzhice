@@ -243,7 +243,12 @@ async function load() {
     DATA = await API.get(TRIP_ID);
     DAY = DATA.days.length ? DATA.days[0].day_index : 1;
     render();
-  setTimeout(prefNotice, 600);
+  setTimeout(() => {
+    try {
+      const n = (typeof DATA !== "undefined" && DATA && DATA.meta && DATA.meta.pref_notice) || "";
+      if (n && typeof toast === "function") toast(n);
+    } catch (e) { /* 提示失败不影响页面 */ }
+  }, 600);
     if (DATA.command && DATA.command.message) toast(DATA.command.message);
   } catch (e) {
     document.getElementById("items").innerHTML =
