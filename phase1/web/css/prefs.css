@@ -30,3 +30,17 @@
 
 html[data-theme="dark"] .pref-input { background: #1C1C1F; border-color: #333; color: #EDEDED; }
 html[data-theme="dark"] .pref-chips .chip.on { background: #14B8A6; border-color: #14B8A6; }
+
+
+/* 首次打开：偏好提醒条 */
+.pref-prompt {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; margin: 10px auto 0; max-width: 860px; padding: 12px 16px;
+  border-radius: 14px; background: #F0FDFA; border: 1px solid #99F6E4;
+}
+.pref-prompt-txt { display: flex; flex-direction: column; gap: 2px; }
+.pref-prompt-txt b { font-size: 13.5px; color: #0F766E; }
+.pref-prompt-txt span { font-size: 12.5px; color: #5B6B73; }
+.pref-prompt-act { display: flex; gap: 8px; }
+html[data-theme="dark"] .pref-prompt { background: #12231F; border-color: #155E52; }
+html[data-theme="dark"] .pref-prompt-txt span { color: #9FB2AE; }

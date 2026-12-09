@@ -1391,6 +1391,50 @@ document.addEventListener("DOMContentLoaded", () => {
   prefInit();
 
 
+/* ---------------- 首次打开：提醒设置偏好 ---------------- */
+const PREF_PROMPT_KEY = "xxzc_pref_prompt_at";
+
+function openPrefsPage() {
+  const open = $("menu-open-settings") || $("btn-settings");
+  if (open) open.click();
+  setTimeout(() => {
+    const tab = document.querySelector('[data-stab="prefs"]');
+    if (tab) tab.click();
+  }, 220);
+}
+
+function prefPromptMaybe(hasSaved) {
+  if (hasSaved) return;                       // 已设置过，不再打扰
+  const last = Number(localStorage.getItem(PREF_PROMPT_KEY) || 0);
+  if (last && Date.now() - last < 7 * 24 * 3600 * 1000) return;   // 7 天冷却
+
+  const host = document.querySelector(".ws-hero") || document.querySelector("main") || document.body;
+  const card = document.createElement("div");
+  card.className = "pref-prompt";
+  card.innerHTML = `
+    <div class="pref-prompt-txt">
+      <b>先设一下你的偏好？</b>
+      <span>口味、节奏、忌口记住一次，以后不用每次重说。</span>
+    </div>
+    <div class="pref-prompt-act">
+      <button class="btn sm" id="pref-prompt-go">现在设置</button>
+      <button class="btn sm ghost" id="pref-prompt-later">以后再说</button>
+    </div>`;
+  host.insertBefore(card, host.firstChild);
+  card.querySelector("#pref-prompt-go").onclick = () => {
+    localStorage.setItem(PREF_PROMPT_KEY, String(Date.now()));
+    card.remove();
+    openPrefsPage();
+  };
+  card.querySelector("#pref-prompt-later").onclick = () => {
+    localStorage.setItem(PREF_PROMPT_KEY, String(Date.now()));
+    card.remove();
+  };
+}
+
+  prefPromptMaybe(!!prefRead());
+
+
 /* ---------------- 偏好记忆（本地缓存 + 后端长期存储） ---------------- */
 const PREF_DEVICE = (() => {
   let d = localStorage.getItem("xxzc_device");
