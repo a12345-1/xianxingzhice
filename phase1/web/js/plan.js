@@ -1519,15 +1519,27 @@ async function openAddPlace(initType = "attraction") {
       const sub = c.type === "hotel"
         ? `${esc(c.area || "")} · 每晚参考 ${yuan(c.price)}`
         : `${esc(c.area || "")} · ${yuan(c.price)} · ${c.stay_min || 60} 分钟`;
+      const elsewhere = c.in_trip && c.trip_day && c.trip_day !== DAY;
+      const right = elsewhere
+        ? `<span style="color:var(--brand-text);font-weight:600">在 D${c.trip_day}，去看看 ›</span>`
+        : `<span style="color:var(--brand-text);font-weight:600">加上 ›</span>`;
       return `
-        <div class="cand" data-poi="${c.poi_id}">
-          <span><b>${esc(c.name)}</b><br><small class="muted">${sub}</small></span>
-          <span style="color:var(--brand-text);font-weight:600">加上 ›</span>
+        <div class="cand" data-poi="${c.poi_id}" data-day="${c.trip_day || ""}">
+          <span><b>${esc(c.name)}</b>${elsewhere ? ` <small class="muted">· 已在 D${c.trip_day}</small>` : ""}
+            <br><small class="muted">${sub}</small></span>
+          ${right}
         </div>`;
     }).join("");
 
     listBox.querySelectorAll("[data-poi]").forEach((el) => {
       el.onclick = async () => {
+        // 已在别的天：直接跳到那天，而不是重复添加
+        if (el.dataset.day) {
+          const url = new URL(location.href);
+          url.searchParams.set("day", el.dataset.day);
+          location.href = url.pathname + url.search;
+          return;
+        }
         try {
           DATA = await API.addItem(TRIP_ID, DAY, Number(el.dataset.poi));
           document.getElementById("drawer").classList.remove("open");

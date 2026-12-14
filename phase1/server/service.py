@@ -751,7 +751,12 @@ def day_candidates(tid, day, type_="attraction", limit=8, q=None):
         return []
     all_items = db.items_get(tid)
     day_items = [x for x in all_items if x["day_index"] == int(day)]
-    used = {x["poi_id"] for x in (day_items if type_ == "hotel" else all_items) if x.get("poi_id")}
+    # 已在别天用过的点也要能被搜到（用户想跨天换景点），只排除「当天已有」
+    used = {x["poi_id"] for x in day_items if x.get("poi_id")}
+    used_other = {}
+    for x in all_items:
+        if x.get("poi_id") and x["day_index"] != int(day):
+            used_other.setdefault(x["poi_id"], x["day_index"])
     area = day_items[0].get("area") if day_items else ""
 
     poolid = [p for p in db.poi_list(trip["city"]) if p["id"] not in used]
@@ -759,7 +764,15 @@ def day_candidates(tid, day, type_="attraction", limit=8, q=None):
         poolid = [p for p in poolid if p["type"] == type_]
     if q:
         poolid = [p for p in poolid if q in (p["name"] or "") or q in (p.get("tags") or "") or q in (p.get("area") or "")]
-    poolid.sort(key=lambda p: (0 if p["area"] == area else 1, -(float(p.get("rating") or 0)), p["name"]))
+    if q:
+        # 搜关键词时：别的天用过的排在没用过的后面，并带上是第几天
+        poolid.sort(key=lambda p: (0 if p["id"] not in used_other else 1,
+                                   0 if p["area"] == area else 1,
+                                   -(float(p.get("rating") or 0)), p["name"]))
+    else:
+        poolid = [p for p in poolid if p["id"] not in used_other]
+        poolid.sort(key=lambda p: (0 if p["area"] == area else 1,
+                                   -(float(p.get("rating") or 0)), p["name"]))
     out = []
     for p in poolid[:limit]:
         price = float(p["price"] or 0)
@@ -769,6 +782,8 @@ def day_candidates(tid, day, type_="attraction", limit=8, q=None):
             "poi_id": p["id"], "name": p["name"], "type": p["type"], "area": p["area"],
             "price": int(round(price)), "stay_min": p["stay_min"],
             "open_hours": p.get("open_hours"),
+            "in_trip": p["id"] in used_other,
+            "trip_day": used_other.get(p["id"]),
         })
     return out
 
