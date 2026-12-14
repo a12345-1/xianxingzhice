@@ -243,6 +243,7 @@ async function load() {
     DATA = await API.get(TRIP_ID);
     DAY = DATA.days.length ? DATA.days[0].day_index : 1;
     render();
+  mountAiBox();
   setTimeout(() => {
     try {
       const n = (typeof DATA !== "undefined" && DATA && DATA.meta && DATA.meta.pref_notice) || "";
@@ -1262,6 +1263,56 @@ function updateMapDayLabel() {
   }
 }
 
+/* ---------------- AI 对话框（限制：移动 / 搜索 / 替换 / 删除） ---------------- */
+function mountAiBox() {
+  if (document.getElementById("ai-edit-btn")) return;
+  const btn = document.createElement("button");
+  btn.id = "ai-edit-btn";
+  btn.type = "button";
+  btn.className = "ai-fab";
+  btn.textContent = "AI 改行程";
+  document.body.appendChild(btn);
+
+  const panel = document.createElement("div");
+  panel.id = "ai-edit-panel";
+  panel.className = "ai-panel";
+  panel.innerHTML = `
+    <div class="ai-head">AI 改行程 <button id="ai-close" type="button">×</button></div>
+    <textarea id="ai-text" rows="2" placeholder="例如：把灵隐寺挪到第 2 天 / 把下午的景点换成西溪湿地"></textarea>
+    <div class="ai-actions">
+      <span class="ai-hint">只能移动、搜索、替换、删除，不能改预算或重新生成</span>
+      <button id="ai-send" class="btn sm" type="button">发送</button>
+    </div>
+    <div id="ai-out" class="ai-out"></div>`;
+  document.body.appendChild(panel);
+
+  btn.onclick = () => panel.classList.toggle("open");
+  document.getElementById("ai-close").onclick = () => panel.classList.remove("open");
+
+  const send = async () => {
+    const text = document.getElementById("ai-text").value.trim();
+    if (!text) return;
+    const out = document.getElementById("ai-out");
+    out.textContent = "正在理解…";
+    try {
+      const r = await API.command(TRIP_ID, text);
+      out.textContent = r.message || (r.ok ? "已修改" : "没听懂，换个说法");
+      if (r.ok) {
+        const fresh = await API.get(TRIP_ID);
+        DATA = fresh;
+        markDirty();
+        render();
+      }
+    } catch (e) {
+      out.textContent = e.message || "请求失败";
+    }
+  };
+  document.getElementById("ai-send").onclick = send;
+  document.getElementById("ai-text").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send();
+  });
+}
+
 async function loadMap() {
   const box = document.getElementById("map-card");
   if (!box) return;
@@ -1341,6 +1392,7 @@ async function renderJsMap(box) {
     const rb = document.getElementById("map-retry");
     if (rb) rb.onclick = () => { MAP_MODE = null; loadMap(); };
     renderMapLegend(box, points);
+  mountAiBox();
     return;
   }
 

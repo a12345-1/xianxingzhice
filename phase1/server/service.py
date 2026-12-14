@@ -1045,6 +1045,20 @@ def apply_command(tid, text):
         return {"ok": True, "action": "delete",
                 "message": msg or f"已删掉「{item['name']}」"}
 
+    if action == "move_day":
+        d = int(act.get("day_index") or 0)
+        days = int(trip.get("days") or 1)
+        if not (1 <= d <= days):
+            return {"ok": False, "action": "move_day", "message": "没说要挪到第几天"}
+        old_day = item["day_index"]
+        db.item_update(item["id"], {"day_index": d})
+        _renumber(tid, old_day)
+        _renumber(tid, d)
+        _retime(tid, old_day)
+        _retime(tid, d)
+        return {"ok": True, "action": "move_day",
+                "message": msg or f"已把「{item['name']}」挪到第 {d} 天"}
+
     if action == "move":
         start = act.get("start_time") or ""
         if not re.fullmatch(r"\d{1,2}:\d{2}", start):

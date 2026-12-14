@@ -6809,3 +6809,23 @@ html[data-theme="dark"] .iep-btn.is-amap {
   margin-right: 10px; flex: 0 0 auto; background: #EEF1F5;
   display: inline-block; vertical-align: middle;
 }
+
+
+/* AI 改行程 悬浮对话框 */
+.ai-fab {
+  position: fixed; right: 22px; bottom: 22px; z-index: 40;
+  padding: 10px 16px; border-radius: 999px; border: none; cursor: pointer;
+  background: #1D2433; color: #fff; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.25);
+}
+.ai-panel {
+  position: fixed; right: 22px; bottom: 78px; z-index: 41; width: min(360px, calc(100vw - 44px));
+  background: #fff; border: 1px solid var(--line, #E7E5E0); border-radius: 14px;
+  box-shadow: 0 16px 40px rgba(0,0,0,.18); padding: 12px 14px; display: none;
+}
+.ai-panel.open { display: block; }
+.ai-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; margin-bottom: 8px; }
+.ai-head button { border: none; background: transparent; font-size: 16px; cursor: pointer; }
+.ai-panel textarea { width: 100%; border: 1px solid var(--line, #E7E5E0); border-radius: 10px; padding: 8px 10px; font-size: 13px; resize: vertical; }
+.ai-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
+.ai-hint { font-size: 11px; color: #8A93A5; }
+.ai-out { margin-top: 8px; font-size: 12.5px; color: #2B3A55; min-height: 16px; }
