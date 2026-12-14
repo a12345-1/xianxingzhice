@@ -722,6 +722,7 @@ function renderItems() {
       }
       try {
         if (poiId) await API.dislikeAdd(device, poiId, name);
+        else toast("这个点没有编号，先用「删除该项」");
         try {
           const cur = JSON.parse(localStorage.getItem("xxzc_dislikes") || "[]");
           if (poiId && !cur.includes(poiId)) cur.push(poiId);
@@ -742,7 +743,7 @@ function renderItems() {
     img.dataset.loaded = "1";
     (async () => {
       try {
-        const r = await fetch(`/api/poi/photo?poi_id=${img.dataset.poi}`);
+        const r = await fetch(`/api/poi/photo?poi_id=${img.dataset.poi}` + `&name=${encodeURIComponent(img.dataset.name || "")}` + `&city=${encodeURIComponent((DATA.request && DATA.request.destination) || "")}`);
         if (!r.ok) return;
         const d = await r.json();
         if (d.url) img.src = d.url; else img.style.display = "none";
