@@ -681,6 +681,22 @@ def remove_dislike(device: str = "", poi_id: int = 0):
     return {"ok": True}
 
 
+@app.get("/api/poi/photo")
+def poi_photo(name: str = "", city: str = "", poi_id: int = 0):
+    """按需取一张实景图（高德），拿到后写回库缓存。"""
+    from . import amap as _amap
+    if poi_id:
+        p = db.poi_by_id(poi_id)
+        if p:
+            if p.get("photo"):
+                return {"ok": True, "url": p["photo"], "cached": True}
+            name, city = name or p["name"], city or p["city"]
+    url = _amap.photo_of(name, city) if (name and city) else None
+    if url and poi_id:
+        db.poi_set_photo(poi_id, url)
+    return {"ok": bool(url), "url": url}
+
+
 @app.get("/api/profile")
 def get_profile(device: str = ""):
     row = db.profile_get(device)

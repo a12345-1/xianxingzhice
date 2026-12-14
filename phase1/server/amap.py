@@ -341,3 +341,22 @@ def direction(origin, dest, mode="driving", city=""):
         return None
     _DIR_CACHE[key] = coords
     return coords
+
+
+def photo_of(name, city):
+    """按名称在城市里查高德 POI，取第一张实景图 URL（查不到返回 None）。"""
+    if not AMAP_KEY or not name:
+        return None
+    try:
+        data = _get_raw(city, name, offset=5, types=None)
+    except Exception:
+        return None
+    for p in (data or {}).get("pois", []) or []:
+        if (p.get("name") or "").strip() != name.strip():
+            continue
+        photos = p.get("photos") or []
+        for ph in photos:
+            url = ph.get("url") if isinstance(ph, dict) else None
+            if url:
+                return url
+    return None

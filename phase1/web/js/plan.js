@@ -735,6 +735,20 @@ function renderItems() {
     };
   });
 
+  // 实景图懒加载：进入视野才请求
+  box.querySelectorAll("img.poi-photo[data-poi]").forEach((img) => {
+    if (img.dataset.loaded) return;
+    img.dataset.loaded = "1";
+    (async () => {
+      try {
+        const r = await fetch(`/api/poi/photo?poi_id=${img.dataset.poi}`);
+        if (!r.ok) return;
+        const d = await r.json();
+        if (d.url) img.src = d.url; else img.style.display = "none";
+      } catch (e) { img.style.display = "none"; }
+    })();
+  });
+
   // 段间交通方式编辑绑定（非拖拽独立行内控件）
   box.querySelectorAll("[data-leg-toggle]").forEach((btn) => {
     btn.onclick = (ev) => {

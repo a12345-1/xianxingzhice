@@ -84,6 +84,9 @@ def _migrate():
     """给老库补列（CREATE TABLE IF NOT EXISTS 不会改已存在的表）。"""
     with conn() as c:
         cols = {r["name"] for r in c.execute("PRAGMA table_info(poi)").fetchall()}
+        if "photo" not in cols:
+            c.execute("ALTER TABLE poi ADD COLUMN photo TEXT")
+
         for name, ddl in (("source", "TEXT DEFAULT 'seed'"),
                           ("fetched_at", "TEXT"),
                           ("need_booking", "INTEGER DEFAULT 0")):
@@ -223,6 +226,11 @@ def poi_list(city=None, type_=None):
         args.append(type_)
     with conn() as c:
         return [dict(r) for r in c.execute(sql, args)]
+
+
+def poi_set_photo(pid, url):
+    with conn() as c:
+        c.execute("UPDATE poi SET photo=? WHERE id=?", (url or "", int(pid)))
 
 
 def poi_by_id(pid):
