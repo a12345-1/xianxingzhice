@@ -1298,6 +1298,7 @@ async function renderJsMap(box) {
     </div></div>`;
     const rb = document.getElementById("map-retry");
     if (rb) rb.onclick = () => { MAP_MODE = null; loadMap(); };
+    renderMapLegend(box, points);
     return;
   }
 

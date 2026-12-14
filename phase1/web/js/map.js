@@ -442,6 +442,15 @@
         renderVector();
       }
     },
+    focusIndex(i) {
+      if (vecHost) { vecSelectedIdx = i; renderVector(); return; }
+      if (!map) return;
+      const list = currentDay == null ? points : points.filter((p) => p.day === currentDay);
+      const p = list[i];
+      if (!p) return;
+      try { map.setZoomAndCenter(15, [p.lng, p.lat]); } catch (e) { /* ignore */ }
+      if (markers[i] && markers[i].emit) markers[i].emit("click");
+    },
     hasDay(day) {
       return points.some((p) => p.day === day);
     },
