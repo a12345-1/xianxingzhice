@@ -46,6 +46,9 @@ CREATE TABLE IF NOT EXISTS group_members (
 CREATE TABLE IF NOT EXISTS profile (
   device TEXT PRIMARY KEY, data TEXT, updated_at TEXT
 );
+CREATE TABLE IF NOT EXISTS dislikes (
+  device TEXT, poi_id INTEGER, name TEXT, created_at TEXT, PRIMARY KEY(device, poi_id)
+);
 CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY, value TEXT
 );
@@ -498,3 +501,21 @@ def trip_saved_recent(limit=5):
     with conn() as c:
         return c.execute("SELECT id FROM trips WHERE status='saved' ORDER BY id DESC LIMIT ?",
                          (int(limit),)).fetchall()
+
+# ---------------------------------------------------------------- 不感兴趣
+def dislike_add(device, poi_id, name=""):
+    from datetime import datetime as _dt
+    with conn() as c:
+        c.execute("INSERT OR REPLACE INTO dislikes(device,poi_id,name,created_at) VALUES(?,?,?,?)",
+                  (device or "", int(poi_id), name or "",
+                   _dt.now().isoformat(timespec="seconds")))
+
+
+def dislike_list(device):
+    with conn() as c:
+        return c.execute("SELECT poi_id, name FROM dislikes WHERE device=?", (device or "",)).fetchall()
+
+
+def dislike_remove(device, poi_id):
+    with conn() as c:
+        c.execute("DELETE FROM dislikes WHERE device=? AND poi_id=?", (device or "", int(poi_id)))

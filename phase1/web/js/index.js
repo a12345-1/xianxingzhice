@@ -796,9 +796,11 @@ async function submit(force, dayOverride, answers) {
     } catch (e) {
       prof = null;
     }
+    let disliked = [];
+    try { disliked = JSON.parse(localStorage.getItem("xxzc_dislikes") || "[]"); } catch (e) { disliked = []; }
     const trip = await API.generate(text, days, budget, city || state.city, force,
                                     state.daysTouched || !!answers, state.startDate, people,
-                                    state.origin, prof);
+                                    state.origin, prof, disliked.length ? disliked : null);
     localStorage.setItem("last_trip", trip.trip_id);
     recordTripMode(trip.trip_id, "solo");
     savePref();

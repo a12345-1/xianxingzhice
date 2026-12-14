@@ -159,6 +159,8 @@ SPOT_TYPE_KEYWORDS = {
 
 
 def _score(poi: dict, need: dict) -> float:
+    if poi["id"] in (need.get("disliked") or ()):
+        return -999          # 不感兴趣：直接压到最后
     """候选排序分：兴趣匹配（含多人全体成员偏好加权） + 高德评分（评分越高越靠前）。"""
     tags_raw = (poi.get("tags") or "")
     tags = set(tags_raw.split(";"))

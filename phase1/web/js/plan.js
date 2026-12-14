@@ -708,6 +708,33 @@ function renderItems() {
     b.onclick = (ev) => { ev.stopPropagation(); onAct(b.dataset.act, b.dataset.id, ev); };
   });
 
+  // 不感兴趣：记下来 + 当天删掉，以后不再优先推荐
+  box.querySelectorAll('[data-act="dislike"]').forEach((b) => {
+    b.onclick = async (ev) => {
+      ev.stopPropagation();
+      const poiId = Number(b.dataset.poi || 0);
+      const name = b.dataset.name || "";
+      let device = localStorage.getItem("xxzc_device");
+      if (!device) {
+        device = "dev_" + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem("xxzc_device", device);
+      }
+      try {
+        if (poiId) await API.dislikeAdd(device, poiId, name);
+        try {
+          const cur = JSON.parse(localStorage.getItem("xxzc_dislikes") || "[]");
+          if (poiId && !cur.includes(poiId)) cur.push(poiId);
+          localStorage.setItem("xxzc_dislikes", JSON.stringify(cur));
+        } catch (e2) { /* ignore */ }
+        DATA = await API.patch(TRIP_ID, b.dataset.id, "delete");
+        markDirty(); render();
+        toast("已记下：以后少推荐「" + name + "」");
+      } catch (e) {
+        toast(e.message || "操作失败");
+      }
+    };
+  });
+
   // 段间交通方式编辑绑定（非拖拽独立行内控件）
   box.querySelectorAll("[data-leg-toggle]").forEach((btn) => {
     btn.onclick = (ev) => {
@@ -1102,7 +1129,8 @@ function itemCard(it) {
         <div class="iep-foot-l">
           <button type="button" class="iep-btn" data-act="swap" data-id="${esc(it.item_id)}">替换地点</button>
           <a class="iep-btn is-amap" href="${amapPoiUrl(it)}" target="_blank" rel="noopener noreferrer" title="跳转到高德地图查看详情与评价">高德查看 ↗</a>
-          <button type="button" class="iep-btn is-danger" data-act="del" data-id="${esc(it.item_id)}">删除该项</button>
+          <button type="button" class="iep-btn" data-act="dislike" data-id="${esc(it.item_id)}" data-poi="${it.poi_id || ""}" data-name="${esc(it.name)}">不感兴趣</button>
+            <button type="button" class="iep-btn is-danger" data-act="del" data-id="${esc(it.item_id)}">删除该项</button>
         </div>
         <button type="button" class="iep-btn is-done" data-act="toggle-edit" data-id="${esc(it.item_id)}">完成收起</button>
       </div>

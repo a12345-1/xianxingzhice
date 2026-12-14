@@ -29,6 +29,11 @@ async function request(url, options = {}) {
 
 const API = {
   health: () => request("/api/health"),
+  dislikeAdd: (device, poiId, name) => request("/api/dislikes",
+    { method: "POST", body: JSON.stringify({ device, poi_id: poiId, name }) }),
+  dislikeList: (device) => request(`/api/dislikes?device=${encodeURIComponent(device || "")}`),
+  dislikeRemove: (device, poiId) => request("/api/dislikes?device=" +
+    encodeURIComponent(device || "") + "&poi_id=" + poiId, { method: "DELETE" }),
   getProfile: (device) => request(`/api/profile?device=${encodeURIComponent(device || "")}`),
   saveProfile: (device, profile) => request("/api/profile",
     { method: "PUT", body: JSON.stringify({ device, profile }) }),
@@ -45,10 +50,10 @@ const API = {
     { method: "POST", body: JSON.stringify({ device }) }),
   tripRoute: (tripId, day) =>
     request(`/api/trips/${tripId}/route${day ? "?day=" + day : ""}`),
-  generate: (raw_text, day_count, budget_limit, city, force, daysFromUi, startDate, people, origin, profile) =>
+  generate: (raw_text, day_count, budget_limit, city, force, daysFromUi, startDate, people, origin, profile, disliked) =>
     request("/api/trips/generate", {
       method: "POST",
-      body: JSON.stringify({ profile,
+      body: JSON.stringify({ profile, disliked,
         raw_text, day_count, budget_limit,
         city: city || null, force: !!force, days_from_ui: !!daysFromUi,
         start_date: startDate || null, people: people || null, origin: origin || null,

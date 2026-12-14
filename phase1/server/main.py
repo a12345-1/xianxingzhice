@@ -91,6 +91,7 @@ class GenerateIn(BaseModel):
     people: int | None = None            # 人数，手动填的优先于文本解析
     origin: str | None = None            # 出发城市，有值就生成跨城交通段
     profile: dict | None = None          # 个人偏好（口味/节奏/体力/想看/忌口）
+    disliked: list[int] | None = None    # 不感兴趣的地点 id
 
 
 class PatchIn(BaseModel):
@@ -147,7 +148,8 @@ def generate(body: GenerateIn):
                                          start_date=(body.start_date or None),
                                          people=(body.people or None),
                                          origin=(body.origin or None),
-                                         profile_meta=(body.profile or None))
+                                         profile_meta=(body.profile or None),
+                                         disliked=(body.disliked or None))
     except service.BudgetTooLow as e:
         per_day = max(1, round(e.need_min / max(e.days, 1)))
         fit_days = max(1, min(e.days - 1, e.budget // per_day)) if e.days > 1 else 0
@@ -650,6 +652,33 @@ def health():
 class ProfileIn(BaseModel):
     device: str = ""
     profile: dict | None = None
+
+
+class DislikeIn(BaseModel):
+    device: str = ""
+    poi_id: int = 0
+    name: str = ""
+
+
+@app.post("/api/dislikes")
+def add_dislike(body: DislikeIn):
+    if not body.device or not body.poi_id:
+        raise HTTPException(400, detail={"code": "INVALID_INPUT",
+                                         "message": "缺少地点信息，刷新后重试", "retryable": False})
+    db.dislike_add(body.device, body.poi_id, body.name)
+    return {"ok": True, "poi_id": body.poi_id}
+
+
+@app.get("/api/dislikes")
+def list_dislikes(device: str = ""):
+    return {"ok": True, "items": [{"poi_id": r["poi_id"], "name": r["name"]}
+                                  for r in db.dislike_list(device)]}
+
+
+@app.delete("/api/dislikes")
+def remove_dislike(device: str = "", poi_id: int = 0):
+    db.dislike_remove(device, poi_id)
+    return {"ok": True}
 
 
 @app.get("/api/profile")
