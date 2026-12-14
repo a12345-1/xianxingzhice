@@ -750,6 +750,19 @@ function renderItems() {
     })();
   });
 
+  // 空位卡片：点 + 补同类型，点 × 去掉
+  box.querySelectorAll("[data-slot-add]").forEach((b) => {
+    b.onclick = () => openAddPlace(b.dataset.stype || "attraction");
+  });
+  box.querySelectorAll("[data-slot-x]").forEach((b) => {
+    b.onclick = async () => {
+      try {
+        DATA = await API.patch(TRIP_ID, b.dataset.slotX, "delete");
+        markDirty(); render();
+      } catch (e) { toast(e.message); }
+    };
+  });
+
   // 段间交通方式编辑绑定（非拖拽独立行内控件）
   box.querySelectorAll("[data-leg-toggle]").forEach((btn) => {
     btn.onclick = (ev) => {
@@ -1067,7 +1080,17 @@ function qtyText(it) {
   return ` × ${q} ${it.qty_label || "人"}`;
 }
 
+function slotCard(it) {
+  const t = it.tags || "attraction";
+  const label = { attraction: "景点", food: "餐饮", hotel: "住宿" }[t] || "地点";
+  return `<div class="slot-empty" data-slot="${esc(it.item_id)}" data-stype="${esc(t)}">
+    <button type="button" class="slot-add" data-slot-add="${esc(it.item_id)}" data-stype="${esc(t)}">＋ 补一个${label}</button>
+    <button type="button" class="slot-x" data-slot-x="${esc(it.item_id)}" title="去掉空位">×</button>
+  </div>`;
+}
+
 function itemCard(it) {
+  if (it.type === "empty") return slotCard(it);
   const conflict = (it.warnings || []).some((w) => w.code !== "INFO");
   const warns = (it.warnings || []).map((w) => esc(w.message)).join("；");
   const tags = (it.labels || []).map((l) => `<span class="tag${l === "已改" ? " warn" : ""}">${esc(l)}</span>`).join("");
@@ -1806,3 +1829,6 @@ document.addEventListener("DOMContentLoaded", () => {
   initBottomSheet();
   load();
 });
+
+
+/* 空位卡片样式补充 */

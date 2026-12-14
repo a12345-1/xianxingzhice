@@ -6829,3 +6829,19 @@ html[data-theme="dark"] .iep-btn.is-amap {
 .ai-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
 .ai-hint { font-size: 11px; color: #8A93A5; }
 .ai-out { margin-top: 8px; font-size: 12.5px; color: #2B3A55; min-height: 16px; }
+
+
+/* 跨天移动留下的空位卡片 */
+.slot-empty {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  border: 1.5px dashed #CBD5E1; border-radius: 12px; padding: 14px 16px;
+  margin: 8px 0; background: #FAFBFD;
+}
+.slot-add {
+  flex: 1; text-align: left; border: none; background: transparent;
+  color: #0F766E; font-size: 13px; cursor: pointer;
+}
+.slot-x {
+  width: 24px; height: 24px; border-radius: 50%; border: 1px solid #E2E8F0;
+  background: #fff; color: #94A3B8; cursor: pointer; line-height: 1;
+}
