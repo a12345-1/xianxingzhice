@@ -20,7 +20,8 @@ WEEKDAY = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
 VALID_TRANSPORT_MODES = ("walk", "bike", "bus", "subway", "taxi", "drive")
 MODE_MIN_PER_KM = {"walk": 13.0, "bike": 5.0, "bus": 5.0, "subway": 3.2, "taxi": 2.8, "drive": 2.6}
 MODE_EXTRA_MIN = {"walk": 0, "bike": 2, "bus": 5, "subway": 7, "taxi": 4, "drive": 4}
-TYPE_MAP = {"attraction": "spot", "food": "food", "hotel": "hotel", "transport": "transport"}
+TYPE_MAP = {"attraction": "spot", "food": "food", "hotel": "hotel", "transport": "transport",
+            "empty": "empty"}
 
 # 参考占比：仅用于给分类标黄，不参与超支判定
 REF_RATIO = {"ticket": 0.20, "transport": 0.20, "food": 0.35, "hotel": 0.25}
@@ -374,6 +375,7 @@ def build(trip, need, items, conflicts, tips=None, agents=None, elapsed_ms=None)
                 "item_id": f"it_{it['id']}",
                 "seq": idx,
                 "type": TYPE_MAP.get(it["type"], "spot"),
+            "slot_type": (it.get("tags") if it.get("type") == "empty" else None),
                 "name": it["name"],
                 "start_time": _min_to_hhmm(start_min),
                 "end_time": _min_to_hhmm(end_min),

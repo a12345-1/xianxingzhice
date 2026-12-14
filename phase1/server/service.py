@@ -692,6 +692,14 @@ def apply_patch(tid, item_id, action, patch):
             return {"ok": True, "moved": False}
         rows = [x for x in db.items_get(tid) if x["day_index"] == target_day]
         db.item_update(it["id"], {"day_index": target_day, "seq": len(rows) + 1})
+        # 原位留一个空位（type=empty），点「+」可再补一个同类型的
+        try:
+            db.item_add(tid, old_day, {
+                "type": "empty", "name": "（空位）", "start": it.get("start_time") or "",
+                "duration_min": 0, "cost": 0, "note": "空位", "tags": it.get("type") or "",
+            })
+        except Exception:
+            pass
         _renumber(tid, old_day)
         _retime(tid, old_day)
         _renumber(tid, target_day)

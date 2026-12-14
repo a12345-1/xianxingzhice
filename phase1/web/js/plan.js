@@ -1081,7 +1081,7 @@ function qtyText(it) {
 }
 
 function slotCard(it) {
-  const t = it.tags || "attraction";
+  const t = it.slot_type || it.tags || "attraction";
   const label = { attraction: "景点", food: "餐饮", hotel: "住宿" }[t] || "地点";
   return `<div class="slot-empty" data-slot="${esc(it.item_id)}" data-stype="${esc(t)}">
     <button type="button" class="slot-add" data-slot-add="${esc(it.item_id)}" data-stype="${esc(t)}">＋ 补一个${label}</button>
