@@ -472,7 +472,14 @@ def _plan_guarded(need: dict, pois: list, days: int):
         pool = [x for x in cand if x["type"] == "attraction" and x["id"] not in used]
         if tpl.get("indoor"):
             pool = [x for x in pool if weather_agent.is_indoor(x)]
-        pool.sort(key=lambda x: _score(x, need), reverse=True)
+        # ④ 锚点 + 顺路：以旅店（没有就用已有景点）为锚，近的优先、评分高的加权
+        anchor = p.get("hotel") or (p["spots"][0] if p["spots"] else None)
+
+        def _anchor_key(x, _a=anchor):
+            d = _km(_a, x) if _a else 0.0
+            return d - _score(x, need) * 0.6
+
+        pool.sort(key=_anchor_key)
         while len(p["spots"]) < 2 and pool:
             extra = pool.pop(0)
             p["spots"].append(extra)
@@ -490,7 +497,7 @@ def _plan_guarded(need: dict, pois: list, days: int):
                 i += 1
                 continue
             pool = [x for x in cand if x["type"] == "attraction" and x["id"] not in used]
-            pool.sort(key=lambda x: _km(a, x))
+            pool.sort(key=lambda x: (_km(a, x), -_score(x, need)))
             if pool and _km(a, pool[0]) < km:
                 new = pool[0]
                 fixes.append("「%s」到「%s」约 %.0f 公里，把后者换成「%s」"
