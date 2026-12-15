@@ -244,6 +244,7 @@ async function load() {
     DAY = DATA.days.length ? DATA.days[0].day_index : 1;
     render();
   mountAiBox();
+  mountDecisionTrail();
   setTimeout(() => {
     try {
       const n = (typeof DATA !== "undefined" && DATA && DATA.meta && DATA.meta.pref_notice) || "";
@@ -1288,6 +1289,29 @@ function updateMapDayLabel() {
 }
 
 /* ---------------- AI 对话框（限制：移动 / 搜索 / 替换 / 删除） ---------------- */
+function mountDecisionTrail() {
+  const log = DATA && DATA.meta && DATA.meta.decision_log;
+  if (!log || document.getElementById("dl-btn")) return;
+  const btn = document.createElement("button");
+  btn.id = "dl-btn";
+  btn.type = "button";
+  btn.className = "dl-btn";
+  btn.textContent = "过程";
+  document.body.appendChild(btn);
+
+  const panel = document.createElement("div");
+  panel.id = "dl-panel";
+  panel.className = "dl-panel";
+  panel.innerHTML = `
+    <div class="ai-head">决策轨迹 <button id="dl-close" type="button">×</button></div>
+    <div class="dl-meta">第 ${log.version} 版 · 用了 ${log.rounds_used} 轮${log.degraded ? " · 规则版" : " · 模型版"}</div>
+    <div class="dl-steps">${(log.steps || []).map((st, i) => `
+      <div class="dl-step"><b>${i + 1}.</b> ${String(st.reason || "").replace(/[<>]/g, "")}</div>`).join("") || "<p class='muted'>没有记录</p>"}</div>`;
+  document.body.appendChild(panel);
+  btn.onclick = () => panel.classList.toggle("open");
+  document.getElementById("dl-close").onclick = () => panel.classList.remove("open");
+}
+
 function mountAiBox() {
   if (document.getElementById("ai-edit-btn")) return;
   const btn = document.createElement("button");

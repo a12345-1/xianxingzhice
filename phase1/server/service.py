@@ -433,6 +433,26 @@ def generate(raw_text, day_count, budget_limit, city=None, force=False,
     _ = data["tips"]
     if need.get("pref_notice"):
         data["meta"]["pref_notice"] = need["pref_notice"]
+    try:
+        info = data.get("meta", {}).get("plan") or {}
+        fixes = list(info.get("fixes") or [])
+        steps = [{"round": 1, "action": "select",
+                  "poi": (need.get("city") or ""),
+                  "reason": "按「%s」生成 %s 天行程" % ("、".join(need.get("interests") or []) or "经典路线",
+                                                need.get("days") or 2),
+                  "rejected": []}]
+        for f in fixes[:6]:
+            steps.append({"round": 1, "action": "replace", "poi": "",
+                          "reason": str(f), "rejected": []})
+        data["meta"]["decision_log"] = {
+            "version": 1,
+            "steps": steps,
+            "fixes": fixes,
+            "degraded": (info.get("source") == "local") or (need.get("source") != "llm"),
+            "rounds_used": 1,
+        }
+    except Exception:
+        pass
     data["meta"]["model"] = "deepseek-chat" if need.get("source") == "llm" else "local-rules"
     data["meta"]["parse_source"] = need.get("source", "local")
     timings.append({"name": "贴士生成", "status": "ok", "ms": _now_ms(t)})
