@@ -1107,7 +1107,7 @@ function itemCard(it) {
   return `
   <div class="item ${conflict ? "conflict" : ""} ${open ? "open" : ""}" data-id="${esc(it.item_id)}" data-type="${esc(it.type || "attraction")}">
     <div class="item-head-row">
-      <span class="item-pin" style="background:${mapColorOf(it.type)}" title="与地图标号对应">${it.seq}</span>
+      <span class="item-pin" style="background:${poiColor((it.seq || 1) - 1)}" title="与地图标号对应">${it.seq}</span>
       ${it.type !== "transport" ? `<img class="poi-photo" loading="lazy" alt=""
         data-poi="${it.poi_id || ""}" data-name="${esc(it.name)}"
         onerror="this.style.display='none'" />` : ""}
@@ -1391,6 +1391,18 @@ async function renderJsMap(box) {
   const cfg = await API.mapConfig();
   const m = await API.tripMap(TRIP_ID);
   const points = (m.points || []).map((p) => ({ ...p }));
+    const byDayColor = {};
+    points.forEach((pt) => {
+      byDayColor[pt.day] = byDayColor[pt.day] || 0;
+      pt.color = poiColor(byDayColor[pt.day]);
+      byDayColor[pt.day] += 1;
+    });
+    const __byDay = {};
+    points.forEach((__pt) => {
+      __byDay[__pt.day] = __byDay[__pt.day] || 0;
+      __pt.color = poiColor(__byDay[__pt.day]);
+      __byDay[__pt.day] += 1;
+    });
   MAP_POINTS = points;
 
   (DATA.days || []).forEach((d) => d.items.forEach((it) => {
@@ -1501,7 +1513,7 @@ async function renderStaticMap(box) {
   const layers = m.layers.map((u, k) => `
     <img src="${u}" alt="行程地图" loading="lazy"
          style="opacity:${k === 0 ? 1 : 0.99}" />`).join("");
-  const legend = m.points.map((p, k) => `<span><span class="map-dot">${k + 1}</span>${esc(p.name)}</span>`).join("");
+  const legend = m.points.map((p, k) => `<span><span class="map-dot" style="background:${poiColor(k)}">${k + 1}</span>${esc(p.name)}</span>`).join("");
 
   box.innerHTML = `
     <div class="map-card">

@@ -65,7 +65,7 @@
     const path = list.map((p) => [p.lng, p.lat]);
 
     list.forEach((p, i) => {
-      const color = COLOR[p.type] || "#007AFF";
+      const color = p.color || COLOR[p.type] || "#007AFF";
       const marker = new window.AMap.Marker({
         position: [p.lng, p.lat],
         offset: new window.AMap.Pixel(-14, -14),
@@ -100,7 +100,7 @@
 
     const segs = (currentDay == null ? segments : segments.filter((s2) => s2.day === currentDay));
     if (segs.length) {
-      segs.forEach((seg) => {
+      segs.forEach((seg, si) => {
         if (!seg.path || seg.path.length < 2) return;
         const meta = trInfo(seg.mode);
         const pl = new window.AMap.Polyline({
@@ -112,6 +112,7 @@
           lineJoin: "round",
           lineCap: "round",
           showDir: true,
+          zIndex: 300 + (segs.length - si),
         });
         lines.push(pl);
         map.add(pl);
@@ -271,7 +272,7 @@
     }).join("");
 
     const pinsSvg = proj.map((p, i) => {
-      const col = VEC_COLOR[p.type] || "#0F766E";
+      const col = p.color || VEC_COLOR[p.type] || "#0F766E";
       const active = i === vecSelectedIdx;
       const labelAbove = p.y > H * 0.65 || (i % 2 === 1 && p.y > 110);
       const ly = labelAbove ? p.y - 22 : p.y + 30;
