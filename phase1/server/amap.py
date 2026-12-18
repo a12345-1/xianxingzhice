@@ -351,12 +351,28 @@ def photo_of(name, city):
         data = _get_raw(city, name, offset=5, types=None)
     except Exception:
         return None
-    for p in (data or {}).get("pois", []) or []:
-        if (p.get("name") or "").strip() != name.strip():
-            continue
+    pois = (data or {}).get("pois", []) or []
+    target = name.strip()
+
+    def pick(p):
         photos = p.get("photos") or []
         for ph in photos:
             url = ph.get("url") if isinstance(ph, dict) else None
             if url:
                 return url
+        return None
+
+    # 1) 精确同名
+    for p in pois:
+        if (p.get("name") or "").strip() == target:
+            u = pick(p)
+            if u:
+                return u
+    # 2) 前缀 / 包含（「西湖风景名胜区」↔「杭州西湖风景名胜区」）
+    for p in pois:
+        pn = (p.get("name") or "").strip()
+        if pn and (pn.startswith(target) or target.startswith(pn) or target in pn):
+            u = pick(p)
+            if u:
+                return u
     return None
