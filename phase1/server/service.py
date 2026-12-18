@@ -825,6 +825,10 @@ def candidates(tid, item_id, limit=8, q=None):
     if not it or not trip:
         return []
     used = {x["poi_id"] for x in db.items_get(tid) if x.get("poi_id")}
+    days_of = {}
+    for x in db.items_get(tid):
+        if x.get("poi_id"):
+            days_of.setdefault(x["poi_id"], []).append(x["day_index"])
     pool = [p for p in db.poi_list(trip["city"]) if p["type"] == it["type"]]
     if q:
         # 搜索时把“已在行程里”的点也放进来，否则搜「灵隐」会空
@@ -837,6 +841,8 @@ def candidates(tid, item_id, limit=8, q=None):
         "price": int(float(p["price"] or 0)), "stay_min": p["stay_min"],
         "open_hours": p.get("open_hours"),
         "in_trip": p["id"] in used,
+        "trip_days": sorted(set(days_of.get(p["id"]) or [])),
+        "trip_count": len(days_of.get(p["id"]) or []),
     } for p in pool[:limit]]
 
 

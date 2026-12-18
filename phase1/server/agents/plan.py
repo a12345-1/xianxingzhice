@@ -839,6 +839,20 @@ def _nn_order(spots, hotel=None):
             rest.sort(key=lambda x: _km(cur, x))
             cur = rest.pop(0)
             out.append(cur)
+    # 2-opt：含「回酒店」的总路程更短就交换（消除来回折返）
+    if len(out) > 2 and out:
+        def total(seq):
+            pts = ([hotel] if hotel else []) + seq + ([hotel] if hotel else [])
+            return sum(_km(a, b) for a, b in zip(pts, pts[1:]))
+        improved = True
+        while improved:
+            improved = False
+            for i in range(len(out) - 1):
+                for j in range(i + 1, len(out)):
+                    cand = out[:i] + list(reversed(out[i:j + 1])) + out[j + 1:]
+                    if total(cand) + 1e-9 < total(out):
+                        out = cand
+                        improved = True
     return out
 
 

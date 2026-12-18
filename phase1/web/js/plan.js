@@ -1107,6 +1107,10 @@ function itemCard(it) {
   return `
   <div class="item ${conflict ? "conflict" : ""} ${open ? "open" : ""}" data-id="${esc(it.item_id)}" data-type="${esc(it.type || "attraction")}">
     <div class="item-head-row">
+      <span class="item-pin" style="background:${mapColorOf(it.type)}" title="与地图标号对应">${it.seq}</span>
+      ${it.type !== "transport" ? `<img class="poi-photo" loading="lazy" alt=""
+        data-poi="${it.poi_id || ""}" data-name="${esc(it.name)}"
+        onerror="this.style.display='none'" />` : ""}
       <span class="drag-handle" title="按住拖动排序" aria-label="拖动排序">⠿</span>
       <div class="time">${esc(it.start_time)}</div>
       <div class="body">
@@ -1795,11 +1799,18 @@ async function openSwap(itemId) {
       list.innerHTML = `<p class="empty">没搜到可替换的地点，换个关键词试试</p>`;
       return;
     }
-    list.innerHTML = items.map((c) => `
+    list.innerHTML = items.map((c) => {
+      const days = c.trip_days || [];
+      const badge = c.in_trip
+        ? `<span class="cand-badge">已安排到第 ${days.join("、")} 天${
+            (c.trip_count || 0) > 1 ? " · 安排 " + c.trip_count + " 次" : ""}</span>`
+        : "";
+      return `
       <div class="cand" data-poi="${c.poi_id}">
-        <span><b>${esc(c.name)}</b><br><small class="muted">${esc(c.area || "")} · ${yuan(c.price)} · ${c.stay_min} 分钟</small></span>
+        <span><b>${esc(c.name)}</b>${badge}<br><small class="muted">${esc(c.area || "")} · ${yuan(c.price)} · ${c.stay_min} 分钟</small></span>
         <span style="color:var(--brand-text);font-weight:600">选它 ›</span>
-      </div>`).join("");
+      </div>`;
+    }).join("");
     list.querySelectorAll("[data-poi]").forEach((el) => {
       el.onclick = async () => {
         try {
