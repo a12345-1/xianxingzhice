@@ -1069,6 +1069,10 @@ def apply_command(tid, text):
     target = (act.get("target") or "").strip()
     item = _find_item(tid, target, act.get("day_index"))
 
+    if action == "move_day" and not item:
+        # move_day 的 day_index 是「目标天」，找条目要全行程找
+        item = _find_item(tid, target, None)
+
     if action == "info" or not item:
         return {"ok": False, "action": action,
                 "message": msg or f"没在行程里找到「{target}」，可以手动改"}
