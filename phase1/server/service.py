@@ -1053,17 +1053,8 @@ def _find_poi(city, name):
     return None
 
 
-def apply_command(tid, text):
-    """模型理解指令 → 代码执行。返回 {ok, action, message}。"""
-    if not llm.available():
-        raise NoModel()
-
-    trip = db.trip_get(tid)
-    data = spec_payload(tid)
-    act = command_agent.parse(text, trip, data["days"])
-    if not act:
-        return {"ok": False, "action": None, "message": "这句没听懂，换个说法试试"}
-
+def _apply_one(tid, trip, act):
+    """执行单个动作（模型只提议，代码校验并执行）。"""
     action = act.get("action")
     msg = (act.get("message") or "").strip()
     target = (act.get("target") or "").strip()
@@ -1129,6 +1120,45 @@ def apply_command(tid, text):
 
     return {"ok": False, "action": action,
             "message": msg or f"暂不支持「{action}」，可以手动改"}
+
+
+def apply_command(tid, text):
+    """行程编辑智能体：模型选工具 → 代码按白名单执行 → 返回轨迹。"""
+    if not llm.available():
+        raise NoModel()
+
+    trip = db.trip_get(tid)
+    data = spec_payload(tid)
+
+    from .agents import trip_agent
+    plan = None
+    try:
+        plan = trip_agent.plan(text, trip, data["days"])
+    except Exception:
+        plan = None
+
+    actions = (plan or {}).get("actions") or []
+    if not actions:
+        act = command_agent.parse(text, trip, data["days"])
+        if act and act.get("action") in trip_agent.ALLOWED:
+            actions = [act]
+
+    if not actions:
+        msg = (plan or {}).get("message") or "这句没听懂，换个说法试试"
+        return {"ok": False, "action": None, "message": msg, "trace": []}
+
+    trace, msgs = [], []
+    for act in actions:
+        r = _apply_one(tid, trip, act)
+        trace.append({"action": act.get("action"), "ok": bool(r.get("ok")),
+                      "message": r.get("message") or ""})
+        if r.get("message"):
+            msgs.append(r["message"])
+
+    ok = any(t["ok"] for t in trace)
+    return {"ok": ok, "action": actions[0].get("action"),
+            "message": (plan or {}).get("message") or "；".join(msgs),
+            "trace": trace}
 
 
 # ---------------------------------------------------------------- 地图

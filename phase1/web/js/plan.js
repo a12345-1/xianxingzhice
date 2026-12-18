@@ -1347,14 +1347,17 @@ function mountAiBox() {
     const out = document.getElementById("ai-out");
     out.textContent = "正在理解…";
     try {
-      const r = await API.command(TRIP_ID, text);
-      out.textContent = r.message || (r.ok ? "已修改" : "没听懂，换个说法");
-      if (r.ok) {
-        const fresh = await API.get(TRIP_ID);
-        DATA = fresh;
-        markDirty();
-        render();
-      }
+      const res = await API.command(TRIP_ID, text);
+      const r = res.command || res;
+      const lines = [];
+      (r.trace || []).forEach((t) => {
+        lines.push((t.ok ? "✓ " : "✗ ") + (t.message || t.action));
+      });
+      if (!lines.length && r.message) lines.push(r.message);
+      out.innerHTML = lines.map((l) => `<div class="ai-step">${l.replace(/[<>]/g, "")}</div>`).join("");
+      DATA = res.days ? res : await API.get(TRIP_ID);
+      markDirty();
+      render();
     } catch (e) {
       out.textContent = e.message || "请求失败";
     }
