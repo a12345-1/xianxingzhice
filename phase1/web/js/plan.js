@@ -1,3 +1,7 @@
+/* 每个点位一个颜色（卡片/图例/地图一致） */
+const POI_PALETTE = ["#0F766E","#B45309","#4F46E5","#BE185D","#1D4ED8","#7C3AED","#0E7490","#B91C1C","#15803D","#A16207"];
+function poiColor(i){return POI_PALETTE[Math.abs(Number(i)||0)%POI_PALETTE.length];}
+
 /* P2 行程浏览与编辑 · Apple HIG 双端工作台
    PC 端（≥1024px）：左栏可编辑时间轴 + 右栏全高实时地图路线
    移动端（<1024px）：全屏地图 + 底部可拖拽高度的 iOS Bottom Sheet 抽屉 */
@@ -1396,12 +1400,6 @@ async function renderJsMap(box) {
       byDayColor[pt.day] = byDayColor[pt.day] || 0;
       pt.color = poiColor(byDayColor[pt.day]);
       byDayColor[pt.day] += 1;
-    });
-    const __byDay = {};
-    points.forEach((__pt) => {
-      __byDay[__pt.day] = __byDay[__pt.day] || 0;
-      __pt.color = poiColor(__byDay[__pt.day]);
-      __byDay[__pt.day] += 1;
     });
   MAP_POINTS = points;
 
