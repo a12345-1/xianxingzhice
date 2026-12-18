@@ -248,6 +248,7 @@ async function load() {
     DAY = DATA.days.length ? DATA.days[0].day_index : 1;
     render();
   mountAiBox();
+  bindFeedbackButton();
   mountDecisionTrail();
   setTimeout(() => {
     try {
@@ -1318,6 +1319,17 @@ function mountDecisionTrail() {
   document.body.appendChild(panel);
   btn.onclick = () => panel.classList.toggle("open");
   document.getElementById("dl-close").onclick = () => panel.classList.remove("open");
+}
+
+function bindFeedbackButton() {
+  const b = document.getElementById("plan-feedback");
+  if (!b) return;
+  b.onclick = () => {
+    if (window.WW_FEEDBACK) {
+      const label = (DATA && DATA.summary && DATA.summary.title) || "";
+      window.WW_FEEDBACK.open({ tripLabel: label });
+    }
+  };
 }
 
 function mountAiBox() {

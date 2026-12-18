@@ -1927,10 +1927,19 @@
     }
   }
 
+  const askRate = () => {
+    try {
+      const label = (DATA && DATA.summary && DATA.summary.title) || "";
+      if (window.WW_FEEDBACK && window.WW_FEEDBACK.openExportRating) {
+        setTimeout(() => window.WW_FEEDBACK.openExportRating(label), 400);
+      }
+    } catch (e) { /* 评分弹窗失败不影响导出 */ }
+  };
+
   const printBtn = document.getElementById("print");
-  if (printBtn) printBtn.onclick = () => window.print();
+  if (printBtn) printBtn.onclick = () => { window.print(); askRate(); };
   const pngBtn = document.getElementById("export-png");
-  if (pngBtn) pngBtn.onclick = exportLongPng;
+  if (pngBtn) pngBtn.onclick = async () => { await exportLongPng(); askRate(); };
 
   load();
 })();

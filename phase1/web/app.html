@@ -43,7 +43,8 @@
 
     <div class="agent-header-right">
       <span id="ai-badge" class="ai-status-dot" aria-live="polite" title="引擎连接状态">检测中…</span>
-      <a class="header-saved-link" href="/saved.html" data-i18n="myTrips">我的行程</a>
+      <a class="header-saved-link" href="javascript:void(0)" id="top-feedback">问题反馈</a>
+        <a class="header-saved-link" href="/saved.html" data-i18n="myTrips">我的行程</a>
     </div>
   </header>
 
@@ -356,6 +357,10 @@
             <span>我的偏好</span>
           </button>
 
+          <button type="button" class="settings-nav-item" role="tab" aria-selected="false" data-stab="feedback">
+            <span>反馈与评分</span>
+          </button>
+
           <button type="button" class="settings-nav-item" role="tab" aria-selected="false" data-stab="docs">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
             <span data-i18n="docsTitle">使用文档</span>
@@ -516,7 +521,50 @@
         </div>
 
         <!-- 面板 3：使用文档（工作台内嵌完整使用指南） -->
-        <div class="settings-pane" data-spane="docs">
+        <div class="settings-pane" data-spane="feedback">
+  <div class="spane-head">
+    <h3>反馈与评分</h3>
+    <p>对这次生成的行程打个分，或者告诉我们哪里不满意。</p>
+  </div>
+
+  <div class="ww-fb-section">
+    <div class="ww-fb-label">为此次规划打分（1—10 分）</div>
+    <div class="ww-fb-scores">
+      <button type="button" class="ww-fb-score-btn" data-score="1">1</button>
+      <button type="button" class="ww-fb-score-btn" data-score="2">2</button>
+      <button type="button" class="ww-fb-score-btn" data-score="3">3</button>
+      <button type="button" class="ww-fb-score-btn" data-score="4">4</button>
+      <button type="button" class="ww-fb-score-btn" data-score="5">5</button>
+      <button type="button" class="ww-fb-score-btn" data-score="6">6</button>
+      <button type="button" class="ww-fb-score-btn" data-score="7">7</button>
+      <button type="button" class="ww-fb-score-btn" data-score="8">8</button>
+      <button type="button" class="ww-fb-score-btn" data-score="9">9</button>
+      <button type="button" class="ww-fb-score-btn" data-score="10">10</button>
+    </div>
+  </div>
+
+  <div class="ww-fb-section">
+    <div class="ww-fb-label">问题类型（选填）</div>
+    <div class="ww-fb-tags">
+      <button type="button" class="ww-fb-tag">路线不顺</button>
+      <button type="button" class="ww-fb-tag">预算不准</button>
+      <button type="button" class="ww-fb-tag">地点有误</button>
+      <button type="button" class="ww-fb-tag">交互建议</button>
+      <button type="button" class="ww-fb-tag">其他问题</button>
+    </div>
+    <textarea class="ww-fb-textarea" id="settings-fb-text" rows="3" placeholder="欢迎补充具体问题或建议…"></textarea>
+    <div class="ww-fb-actions">
+      <button type="button" class="ww-fb-btn-primary" id="settings-fb-submit">提交反馈</button>
+    </div>
+  </div>
+
+  <div class="ww-fb-section">
+    <div class="ww-fb-label">最近反馈</div>
+    <div id="settings-fb-history"><div class="ww-fb-empty">暂无已提交的反馈记录</div></div>
+  </div>
+</div>
+
+<div class="settings-pane" data-spane="docs">
           <div class="spane-head">
             <h3 data-i18n="docsTitle">使用文档</h3>
             <p data-i18n="docsSub">查阅单人规划、多人同游、行程编辑与常见问题说明。</p>
@@ -665,8 +713,15 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/js/feedback.js?v=1"></script>
   <script src="/js/api.js?v=7"></script>
   <script src="/js/index.js?v=7"></script>
   <script src="/js/workspace-group.js?v=6"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var b = document.getElementById("top-feedback");
+  if (b) b.onclick = function () { if (window.WW_FEEDBACK) window.WW_FEEDBACK.open({}); };
+});
+</script>
 </body>
 </html>
