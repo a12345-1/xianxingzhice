@@ -47,7 +47,10 @@ def lookup(city, name):
     if not table:
         return None
     key = ((city or "").strip(), _norm(name))
-    return table.get(key)
+    url = table.get(key)
+    if url and url.startswith("http://"):
+        url = "https://" + url[len("http://"):]
+    return url
 
 
 def count():

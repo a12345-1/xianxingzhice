@@ -89,8 +89,9 @@ const API = {
   cities: () => request("/api/cities"),
   refreshCity: (city) =>
     request(`/api/cities/${encodeURIComponent(city)}/refresh`, { method: "POST" }),
-  command: (tripId, text) =>
-    request(`/api/trips/${tripId}/command`, { method: "POST", body: JSON.stringify({ text }) }),
+  command: (tripId, text, signal) =>
+    request(`/api/trips/${tripId}/command`,
+      { method: "POST", body: JSON.stringify({ text }), signal }),
 };
 
 let toastTimer = null;

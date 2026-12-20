@@ -1362,8 +1362,13 @@ function mountAiBox() {
     if (!text) return;
     const out = document.getElementById("ai-out");
     out.textContent = "正在理解…";
+    const sendBtn = document.getElementById("ai-send");
+    if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = "理解中…"; }
     try {
-      const res = await API.command(TRIP_ID, text);
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 45000);
+      const res = await API.command(TRIP_ID, text, ctrl.signal);
+      clearTimeout(timer);
       const r = res.command || res;
       const lines = [];
       (r.trace || []).forEach((t) => {
@@ -1375,12 +1380,16 @@ function mountAiBox() {
       markDirty();
       render();
     } catch (e) {
-      out.textContent = e.message || "请求失败";
+      out.textContent = (e.name === "AbortError")
+        ? "模型响应太慢（超过 45 秒），请再试一次"
+        : (e.message || "请求失败");
+    } finally {
+      if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = "发送"; }
     }
   };
   document.getElementById("ai-send").onclick = send;
   document.getElementById("ai-text").addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send();
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
   });
 }
 
