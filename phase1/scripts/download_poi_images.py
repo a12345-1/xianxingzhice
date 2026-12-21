@@ -32,7 +32,7 @@ def unwrap(url):
 
 def fetch(url):
     req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=25) as r:
+    with urllib.request.urlopen(req, timeout=10) as r:
         return r.read()
 
 
@@ -48,6 +48,10 @@ def main():
         if not url or url.startswith("/img/"):
             continue
         src = unwrap(url)
+        if "wikimedia.org" in src:
+            fail += 1
+            fails.append((r["name"], "wikimedia"))
+            continue
         try:
             raw = fetch(src)
             im = Image.open(io.BytesIO(raw)).convert("RGB")

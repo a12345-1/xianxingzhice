@@ -166,12 +166,26 @@ function bindPrefChips() {
       b.classList.add("on");
     };
   });
-  document.querySelectorAll("#g-cities [data-city]").forEach((b) => {
-    b.onclick = () => {
-      document.querySelectorAll("#g-cities [data-city]").forEach((x) => x.classList.remove("on"));
-      b.classList.add("on");
-    };
-  });
+  const bindCityChips = () => {
+    document.querySelectorAll("#g-cities [data-city]").forEach((b) => {
+      b.onclick = () => {
+        document.querySelectorAll("#g-cities [data-city]").forEach((x) => x.classList.remove("on"));
+        b.classList.add("on");
+      };
+    });
+  };
+  bindCityChips();
+
+  // 城市列表从后台读（新增城市不用改前端）
+  const gc = document.getElementById("g-cities");
+  if (gc && window.API && API.cities) {
+    API.cities().then((r) => {
+      const list = r.cities || [];
+      if (!list.length) return;
+      gc.innerHTML = list.map((c) => `<button type="button" class="chip" data-city="${esc(c)}">${esc(c)}</button>`).join("");
+      bindCityChips();
+    }).catch(() => {});
+  }
 }
 
 function collectPrefs() {

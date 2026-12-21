@@ -447,6 +447,18 @@ def _plan_guarded(need: dict, pois: list, days: int):
 
         picked.append({"day": idx, "spots": spots, "foods": foods, "hotel": hotel})
 
+    # 模型可能漏排景点（小城市更常见）：每天至少补 1 个，免得当天只有吃饭
+    for p in picked:
+        if p["spots"]:
+            continue
+        rest = [x for x in cand if x["type"] == "attraction" and x["id"] not in used]
+        if not rest:
+            continue
+        rest.sort(key=lambda x: -(_score(x, need) or 0))
+        p["spots"].append(rest[0])
+        used.add(rest[0]["id"])
+        fixes.append("第 %d 天模型没排景点，补了「%s」" % (p["day"], rest[0]["name"]))
+
     # 天气约束：下雨/高温这类模板下，减少室外活动（优先室内，最多留 1 个室外）
     from . import weather as weather_agent
     for p in picked:
