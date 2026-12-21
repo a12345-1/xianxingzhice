@@ -1,6 +1,8 @@
 /* 每个点位一个颜色（卡片/图例/地图一致） */
 const POI_PALETTE = ["#0F766E","#B45309","#4F46E5","#BE185D","#1D4ED8","#7C3AED","#0E7490","#B91C1C","#15803D","#A16207"];
 function poiColor(i){return POI_PALETTE[Math.abs(Number(i)||0)%POI_PALETTE.length];}
+const TYPE_COLOR = { spot: '#0F766E', attraction: '#0F766E', food: '#B45309', hotel: '#4F46E5', transport: '#64748B' };
+function mapColorOf(t){ return TYPE_COLOR[t] || '#0F766E'; }
 
 /* P2 行程浏览与编辑 · Apple HIG 双端工作台
    PC 端（≥1024px）：左栏可编辑时间轴 + 右栏全高实时地图路线
