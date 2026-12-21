@@ -1058,11 +1058,21 @@ def _apply_one(tid, trip, act):
     action = act.get("action")
     msg = (act.get("message") or "").strip()
     target = (act.get("target") or "").strip()
-    item = _find_item(tid, target, act.get("day_index"))
-
-    if action == "move_day" and not item:
-        # move_day 的 day_index 是「目标天」，找条目要全行程找
-        item = _find_item(tid, target, None)
+    if action == "move_day":
+        # move_day 的 day_index 是「目标天」，要找的是别的天里的那条（同名副本优先找不在目标天的）
+        td = int(act.get("day_index") or 0)
+        item = None
+        for day in range(1, int(trip.get("days") or 1) + 1):
+            if day == td:
+                continue
+            cand = _find_item(tid, target, day)
+            if cand:
+                item = cand
+                break
+        if not item:
+            item = _find_item(tid, target, None)
+    else:
+        item = _find_item(tid, target, act.get("day_index"))
 
     if action == "info" or not item:
         return {"ok": False, "action": action,
@@ -1080,6 +1090,9 @@ def _apply_one(tid, trip, act):
         if not (1 <= d <= days):
             return {"ok": False, "action": "move_day", "message": "没说要挪到第几天"}
         old_day = item["day_index"]
+        if old_day == d:
+            return {"ok": True, "action": "move_day",
+                    "message": f"「{item['name']}」本来就在第 {d} 天"}
         db.item_update(item["id"], {"day_index": d})
         _renumber(tid, old_day)
         _renumber(tid, d)
