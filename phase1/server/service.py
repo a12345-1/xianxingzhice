@@ -1059,18 +1059,19 @@ def _apply_one(tid, trip, act):
     msg = (act.get("message") or "").strip()
     target = (act.get("target") or "").strip()
     if action == "move_day":
-        # move_day 的 day_index 是「目标天」，要找的是别的天里的那条（同名副本优先找不在目标天的）
+        # move_day 的 day_index 是「目标天」；先按【精确同名】全行程找，
+        # 只有精确找不到才退回包含匹配（否则「文殊院」会误中「…(文殊院店)」）。
         td = int(act.get("day_index") or 0)
-        item = None
-        for day in range(1, int(trip.get("days") or 1) + 1):
-            if day == td:
-                continue
-            cand = _find_item(tid, target, day)
-            if cand:
-                item = cand
-                break
-        if not item:
-            item = _find_item(tid, target, None)
+        all_rows = db.items_get(tid)
+        exact = [x for x in all_rows if x["name"] == target]
+        if not exact and target:
+            exact = [x for x in all_rows if target in x["name"] or x["name"] in target]
+        if exact:
+            # 同名副本优先选不在目标天的那条
+            others = [x for x in exact if x["day_index"] != td]
+            item = (others or exact)[0]
+        else:
+            item = None
     else:
         item = _find_item(tid, target, act.get("day_index"))
 
