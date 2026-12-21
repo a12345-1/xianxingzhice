@@ -746,13 +746,17 @@ function renderItems() {
   });
 
   // 实景图懒加载：进入视野才请求
-  box.querySelectorAll("img.poi-photo[data-poi]").forEach((img) => {
+  box.querySelectorAll("img.poi-photo").forEach((img) => {
     if (img.dataset.loaded) return;
     img.dataset.loaded = "1";
     (async () => {
       try {
-        const r = await fetch(`/api/poi/photo?poi_id=${img.dataset.poi}` + `&name=${encodeURIComponent(img.dataset.name || "")}` + `&city=${encodeURIComponent((DATA.request && DATA.request.destination) || "")}`);
-        if (!r.ok) return;
+        const q = new URLSearchParams();
+        if (img.dataset.poi) q.set("poi_id", img.dataset.poi);
+        q.set("name", img.dataset.name || "");
+        q.set("city", (DATA.request && DATA.request.destination) || "");
+        const r = await fetch("/api/poi/photo?" + q.toString());
+        if (!r.ok) { img.style.display = "none"; return; }
         const d = await r.json();
         if (d.url) img.src = d.url; else img.style.display = "none";
       } catch (e) { img.style.display = "none"; }
