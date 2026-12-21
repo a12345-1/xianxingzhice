@@ -1122,6 +1122,31 @@ def _apply_one(tid, trip, act):
             "message": msg or f"暂不支持「{action}」，可以手动改"}
 
 
+_CN_NUM = {"零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
+           "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
+
+
+def _cn_to_int(txt):
+    """把「一」「二」「十」「十一」「二十一」之类转成数字。"""
+    txt = (txt or "").strip()
+    if not txt:
+        return None
+    if txt.isdigit():
+        return int(txt)
+    if "十" in txt:
+        a, _, b = txt.partition("十")
+        tens = _CN_NUM.get(a, 1) if a else 1
+        ones = _CN_NUM.get(b, 0) if b else 0
+        return tens * 10 + ones
+    return _CN_NUM.get(txt)
+
+
+def _text_day(text):
+    """从「挪到第X天 / 移到第五天」里取目标天。"""
+    m = re.search(r"第\s*([0-9零一二两三四五六七八九十]+)\s*天", text or "")
+    return _cn_to_int(m.group(1)) if m else None
+
+
 def apply_command(tid, text):
     """行程编辑智能体：模型选工具 → 代码按白名单执行 → 返回轨迹。"""
     if not llm.available():
@@ -1149,6 +1174,10 @@ def apply_command(tid, text):
 
     trace, msgs = [], []
     for act in actions:
+        if act.get("action") == "move_day":
+            td = _text_day(text)
+            if td:
+                act["day_index"] = td
         r = _apply_one(tid, trip, act)
         trace.append({"action": act.get("action"), "ok": bool(r.get("ok")),
                       "message": r.get("message") or ""})

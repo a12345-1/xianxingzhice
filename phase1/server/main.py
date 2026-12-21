@@ -548,6 +548,7 @@ def refresh_city(city: str):
 # ---------------------------------------------------------------- 静态页
 app.mount("/css", StaticFiles(directory=str(WEB_DIR / "css")), name="css")
 app.mount("/js", StaticFiles(directory=str(WEB_DIR / "js")), name="js")
+app.mount("/img", StaticFiles(directory=str(WEB_DIR / "img")), name="img")
 
 
 @app.get("/")
